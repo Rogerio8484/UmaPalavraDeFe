@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Uma palavra de Fé</title>
+    <meta
+      name="description"
+      content="WebApp devocional em Português Brasil para pesquisar versículos bíblicos por tema, ler o capítulo inteiro, gerar ilustrações 4:5, acompanhar o Santo do Dia e compartilhar no WhatsApp e Instagram."
+    />
+    <meta property="og:title" content="Uma palavra de Fé" />
+    <meta
+      property="og:description"
+      content="Encontre versículos bíblicos em Português Brasil, explore o contexto do capítulo, descubra o Santo do Dia e compartilhe luz no WhatsApp e Instagram."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=Poppins:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('uma-palavra-de-fe-theme');
+          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F9F9F9] text-[#1E1E1E] dark:bg-[#121212] dark:text-[#FAFAFA] antialiased selection:bg-[#4CAF50]/20 selection:text-[#1E1E1E] dark:selection:text-[#FAFAFA]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

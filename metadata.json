@@ -1,0 +1,6 @@
+{
+  "name": "Uma palavra de Fé",
+  "description": "WebApp devocional em Português Brasil para pesquisar versículos bíblicos por tema, ler o capítulo inteiro, gerar ilustrações 4:5, acompanhar o Santo do Dia e compartilhar no WhatsApp e Instagram.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

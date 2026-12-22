@@ -1,0 +1,827 @@
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BookOpen,
+  BookOpenText,
+  Check,
+  Clock,
+  Copy,
+  Heart,
+  Image as ImageIcon,
+  Loader2,
+  Moon,
+  RefreshCw,
+  Search,
+  Sparkles,
+  Sun,
+  Trash2,
+  X,
+} from 'lucide-react';
+import type { ActiveTab, HistoryAction, HistoryEntry, Saint, Verse } from '../types';
+import { CURATED_VERSES, QUICK_THEMES } from '../data/versesData';
+import { SAINTS_DATA } from '../data/saintsData';
+import { getVerseOfTheDay, lookupBibleReference, searchCuratedVerses } from '../api/verses';
+import {
+  buildWhatsAppShareUrl,
+  formatPortugueseDate,
+  formatVerseForClipboard,
+  getSaintForDate,
+  isVerseFavorited,
+  parseReferenceQuery,
+  pushHistoryList,
+  toggleFavoriteList,
+} from '../utils/bibleUtils';
+import { useTheme } from '../hooks/useTheme';
+import { VerseCard, WhatsAppIcon } from '../components/VerseCard';
+import { SaintOfTheDay } from '../components/SaintOfTheDay';
+import { ChapterContextModal } from '../components/ChapterContextModal';
+import { VerseImageModal } from '../components/VerseImageModal';
+import { SaintImageModal } from '../components/SaintImageModal';
+
+const FAVORITES_KEY = 'uma-palavra-de-fe-favorites';
+const HISTORY_KEY = 'uma-palavra-de-fe-history';
+
+function readStorage<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export function Home() {
+  const { theme, toggleTheme } = useTheme();
+  const [activeTab, setActiveTab] = useState<ActiveTab>('inicio');
+
+  // Versículo do Dia
+  const [dailyOffset, setDailyOffset] = useState(0);
+  const dailyVerse = useMemo(() => getVerseOfTheDay(dailyOffset), [dailyOffset]);
+  const [copiedDaily, setCopiedDaily] = useState(false);
+
+  // Santo do Dia
+  const defaultSaint = useMemo(() => getSaintForDate(new Date(), SAINTS_DATA), []);
+  const [selectedSaint, setSelectedSaint] = useState<Saint>(defaultSaint);
+
+  // Search & Verses
+  const [searchInput, setSearchInput] = useState('');
+  const [activeQuery, setActiveQuery] = useState('');
+  const [results, setResults] = useState<Verse[]>(CURATED_VERSES.slice(0, 8));
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [searchModeLabel, setSearchModeLabel] = useState('Seleção de versículos para meditar');
+  const searchSeqRef = useRef(0);
+
+  // Persistence: Favorites & History
+  const [favorites, setFavorites] = useState<Verse[]>(() => readStorage<Verse[]>(FAVORITES_KEY, []));
+  const [history, setHistory] = useState<HistoryEntry[]>(() =>
+    readStorage<HistoryEntry[]>(HISTORY_KEY, []),
+  );
+
+  // Modals
+  const [contextVerse, setContextVerse] = useState<Verse | null>(null);
+  const [imageVerse, setImageVerse] = useState<Verse | null>(null);
+  const [imageSaint, setImageSaint] = useState<Saint | null>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [favorites]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [history]);
+
+  const todayFormatted = useMemo(() => {
+    const label = formatPortugueseDate(new Date());
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  }, []);
+
+  function recordHistory(verse: Verse, action: HistoryAction) {
+    setHistory((prev) => pushHistoryList(prev, verse, action, 20));
+  }
+
+  function handleToggleFavorite(verse: Verse) {
+    setFavorites((prev) => toggleFavoriteList(prev, verse));
+  }
+
+  function handleOpenContext(verse: Verse) {
+    setContextVerse(verse);
+    recordHistory(verse, 'contexto');
+  }
+
+  function handleOpenImageStudio(verse: Verse) {
+    setImageVerse(verse);
+    recordHistory(verse, 'imagem');
+  }
+
+  async function handleCopyDaily() {
+    const formatted = formatVerseForClipboard(dailyVerse);
+    try {
+      await navigator.clipboard.writeText(formatted);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = formatted;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+    }
+    setCopiedDaily(true);
+    recordHistory(dailyVerse, 'copiado');
+    window.setTimeout(() => setCopiedDaily(false), 2000);
+  }
+
+  async function runSearch(query: string) {
+    const seq = ++searchSeqRef.current;
+    const trimmed = query.trim();
+    setActiveQuery(trimmed);
+    setLookupError(null);
+
+    if (!trimmed) {
+      setLookupLoading(false);
+      setResults(CURATED_VERSES.slice(0, 8));
+      setSearchModeLabel('Seleção de versículos para meditar');
+      return;
+    }
+
+    const localMatches = searchCuratedVerses(trimmed);
+    const parsedRef = parseReferenceQuery(trimmed);
+
+    if (parsedRef) {
+      setResults(localMatches);
+      setLookupLoading(true);
+      setSearchModeLabel(`Consultando “${trimmed}” na Bíblia Livre…`);
+      try {
+        const directVerses = await lookupBibleReference(
+          parsedRef.book,
+          parsedRef.chapter,
+          parsedRef.verse,
+        );
+        if (seq !== searchSeqRef.current) return;
+        const merged: Verse[] = [...directVerses];
+        for (const local of localMatches) {
+          if (!merged.some((v) => v.reference.toLowerCase() === local.reference.toLowerCase())) {
+            merged.push(local);
+          }
+        }
+        setResults(merged);
+        setSearchModeLabel(
+          merged.length > 0
+            ? `Referência encontrada para “${trimmed}”`
+            : `Nenhum versículo encontrado para “${trimmed}”`,
+        );
+      } catch (err) {
+        if (seq !== searchSeqRef.current) return;
+        if (localMatches.length > 0) {
+          setResults(localMatches);
+          setSearchModeLabel(`Versículos encontrados para “${trimmed}”`);
+        } else {
+          setLookupError(
+            err instanceof Error
+              ? err.message
+              : 'Não foi possível localizar esta referência bíblica.',
+          );
+          setSearchModeLabel(`Nenhum versículo encontrado para “${trimmed}”`);
+        }
+      } finally {
+        if (seq === searchSeqRef.current) {
+          setLookupLoading(false);
+        }
+      }
+      return;
+    }
+
+    setLookupLoading(false);
+    setResults(localMatches);
+    setSearchModeLabel(
+      localMatches.length > 0
+        ? `Versículos sobre “${trimmed}”`
+        : `Nenhum versículo encontrado para “${trimmed}”`,
+    );
+  }
+
+  function handleSearchSubmit(e: FormEvent) {
+    e.preventDefault();
+    runSearch(searchInput);
+  }
+
+  function handleQuickTheme(themeLabel: string) {
+    setSearchInput(themeLabel);
+    setActiveTab('inicio');
+    runSearch(themeLabel);
+  }
+
+  function handleClearSearch() {
+    searchSeqRef.current += 1;
+    setLookupLoading(false);
+    setSearchInput('');
+    setActiveQuery('');
+    setLookupError(null);
+    setResults(CURATED_VERSES.slice(0, 8));
+    setSearchModeLabel('Seleção de versículos para meditar');
+  }
+
+  const dailyIsFavorite = isVerseFavorited(favorites, dailyVerse);
+
+  const navItems: Array<{ id: ActiveTab; label: string; count?: number }> = [
+    { id: 'inicio', label: 'Início' },
+    { id: 'santo', label: 'Santo do Dia' },
+    { id: 'favoritos', label: 'Favoritos', count: favorites.length },
+    { id: 'historico', label: 'Histórico', count: history.length },
+  ];
+
+  function switchTab(tab: ActiveTab) {
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F9F9F9] dark:bg-[#121212] text-[#1E1E1E] dark:text-[#FAFAFA] transition-colors duration-200 pb-20 md:pb-0">
+      {/* Top Bar Contract: exactly 3 zones (Brand — Nav Links — Theme Toggle) */}
+      <header className="sticky top-0 z-30 bg-[#F9F9F9]/92 dark:bg-[#121212]/92 backdrop-blur-md border-b border-[#E6E6E2] dark:border-[#262626]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+          <button
+            type="button"
+            onClick={() => switchTab('inicio')}
+            className="font-serif text-lg sm:text-xl font-semibold tracking-tight text-[#1E1E1E] dark:text-[#FAFAFA] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50] rounded-lg"
+          >
+            Uma palavra de Fé <span aria-hidden="true">📖</span>
+          </button>
+
+          <nav
+            aria-label="Navegação principal"
+            className="hidden md:flex items-center gap-7 text-sm font-medium"
+          >
+            {navItems.map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => switchTab(item.id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`relative py-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50] rounded ${
+                    active
+                      ? 'text-[#2E7D32] dark:text-[#4CAF50]'
+                      : 'text-[#5C5C58] dark:text-[#A8A8A4] hover:text-[#1E1E1E] dark:hover:text-[#FAFAFA]'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {typeof item.count === 'number' && item.count > 0 && (
+                    <span className="ml-1.5 text-xs tabular-nums opacity-75">({item.count})</span>
+                  )}
+                  {active && (
+                    <span className="absolute left-0 right-0 -bottom-[13px] h-0.5 bg-[#4CAF50] rounded-full" />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="flex items-center shrink-0">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Alternar para modo claro' : 'Alternar para modo escuro'}
+              className="min-w-[44px] min-h-[44px] px-3 rounded-xl inline-flex items-center justify-center gap-2 text-xs font-medium bg-white dark:bg-[#1E1E1E] border border-[#E6E6E2] dark:border-[#2E2E2E] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Sun className="w-4 h-4 text-[#81C784]" aria-hidden="true" />
+                  <span className="hidden sm:inline">Modo claro</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-4 h-4 text-[#2E7D32]" aria-hidden="true" />
+                  <span className="hidden sm:inline">Modo escuro</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-12">
+        {activeTab === 'inicio' && (
+          <>
+            {/* Versículo do Dia — Focal Hero Anchor */}
+            <section
+              aria-labelledby="versiculo-do-dia-heading"
+              className="rounded-3xl bg-gradient-to-br from-white via-white to-[#F2F7F2] dark:from-[#1B1B1B] dark:via-[#1B1B1B] dark:to-[#162018] border border-[#E0E7E0] dark:border-[#2A332B] p-6 sm:p-10 shadow-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[#5C5C58] dark:text-[#A8A8A4]">
+                  <span className="text-[#2E7D32] dark:text-[#66BB6A] font-semibold">
+                    Versículo do Dia
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{todayFormatted}</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setDailyOffset((prev) => prev + 1)}
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-medium text-[#5C5C58] dark:text-[#A8A8A4] hover:text-[#2E7D32] dark:hover:text-[#66BB6A] hover:bg-[#F4F4F1] dark:hover:bg-[#262626] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Outro versículo</span>
+                </button>
+              </div>
+
+              <h1 id="versiculo-do-dia-heading" className="sr-only">
+                Versículo do Dia — {dailyVerse.reference}
+              </h1>
+
+              <blockquote className="mt-6 font-serif italic text-2xl sm:text-3xl lg:text-[34px] leading-[1.42] text-[#1E1E1E] dark:text-[#FAFAFA] max-w-4xl text-balance">
+                “{dailyVerse.text}”
+              </blockquote>
+
+              <div className="mt-5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-[#5C5C58] dark:text-[#A8A8A4]">
+                <span className="font-semibold text-[#1E1E1E] dark:text-[#FAFAFA]">
+                  {dailyVerse.reference}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{dailyVerse.theme}</span>
+                <span aria-hidden="true">·</span>
+                <span>{dailyVerse.translation} (Português Brasil)</span>
+              </div>
+
+              {dailyVerse.reflection && (
+                <p className="mt-4 text-sm sm:text-[15px] text-[#5C5C58] dark:text-[#A8A8A4] max-w-2xl leading-relaxed">
+                  {dailyVerse.reflection}
+                </p>
+              )}
+
+              <div className="mt-7 pt-6 border-t border-[#ECECE8] dark:border-[#2A2A2A] flex flex-wrap items-center gap-2.5">
+                <a
+                  href={buildWhatsAppShareUrl(dailyVerse)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => recordHistory(dailyVerse, 'compartilhado')}
+                  className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-[#2E7D32] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10] hover:bg-[#256628] dark:hover:bg-[#5EC062] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+                >
+                  <WhatsAppIcon className="w-4 h-4 shrink-0" />
+                  <span>Compartilhar no WhatsApp</span>
+                </a>
+
+                <button
+                  type="button"
+                  onClick={() => handleOpenImageStudio(dailyVerse)}
+                  className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-[#F4F4F1] dark:bg-[#262626] text-[#1E1E1E] dark:text-[#FAFAFA] hover:bg-[#E8F5E9] dark:hover:bg-[#1E2E20] hover:text-[#2E7D32] dark:hover:text-[#66BB6A] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+                >
+                  <ImageIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Gerar imagem 4:5</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleOpenContext(dailyVerse)}
+                  className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-[#F4F4F1] dark:bg-[#262626] text-[#1E1E1E] dark:text-[#FAFAFA] hover:bg-[#E8F5E9] dark:hover:bg-[#1E2E20] hover:text-[#2E7D32] dark:hover:text-[#66BB6A] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+                >
+                  <BookOpenText className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Ver contexto da Bíblia</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCopyDaily}
+                  className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-[#5C5C58] dark:text-[#B5B5AF] hover:text-[#1E1E1E] dark:hover:text-[#FAFAFA] hover:bg-[#F4F4F1] dark:hover:bg-[#262626] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+                >
+                  {copiedDaily ? (
+                    <>
+                      <Check className="w-4 h-4 text-[#2E7D32] dark:text-[#4CAF50]" aria-hidden="true" />
+                      <span className="text-[#2E7D32] dark:text-[#66BB6A]">Copiado</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4" aria-hidden="true" />
+                      <span>Copiar</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleToggleFavorite(dailyVerse)}
+                  aria-label={
+                    dailyIsFavorite
+                      ? `Remover ${dailyVerse.reference} dos favoritos`
+                      : `Favoritar ${dailyVerse.reference}`
+                  }
+                  aria-pressed={dailyIsFavorite}
+                  className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50] ${
+                    dailyIsFavorite
+                      ? 'bg-[#E8F5E9] dark:bg-[#1E2E20] text-[#2E7D32] dark:text-[#66BB6A]'
+                      : 'text-[#5C5C58] dark:text-[#B5B5AF] hover:bg-[#F4F4F1] dark:hover:bg-[#262626]'
+                  }`}
+                >
+                  <Heart className={`w-4 h-4 ${dailyIsFavorite ? 'fill-current' : ''}`} aria-hidden="true" />
+                  <span>{dailyIsFavorite ? 'Favoritado' : 'Favoritar'}</span>
+                </button>
+              </div>
+            </section>
+
+            {/* Search Section */}
+            <section aria-labelledby="pesquisa-versiculos-heading" className="space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+                <div>
+                  <h2
+                    id="pesquisa-versiculos-heading"
+                    className="font-serif text-2xl sm:text-3xl font-semibold text-[#1E1E1E] dark:text-[#FAFAFA]"
+                  >
+                    Encontre uma palavra para o seu momento
+                  </h2>
+                  <p className="mt-1 text-sm text-[#5C5C58] dark:text-[#A8A8A4]">
+                    Pesquise por temas, palavras ou qualquer referência dos 66 livros da Bíblia em Português do Brasil.
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-3">
+                <div className="relative flex-1">
+                  <label htmlFor="verse-search-input" className="sr-only">
+                    Pesquisar versículos por tema, palavra ou referência bíblica
+                  </label>
+                  <Search
+                    className="w-5 h-5 text-[#7A7A74] dark:text-[#8E8E88] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="verse-search-input"
+                    type="text"
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    placeholder="Digite um tema ou referência: fé, amor, família, Salmos 121:1, Mateus 5:3…"
+                    className="w-full min-h-[50px] pl-12 pr-11 py-3 rounded-xl bg-white dark:bg-[#1C1C1C] border border-[#DFDFDA] dark:border-[#2E2E2E] text-sm sm:text-[15px] text-[#1E1E1E] dark:text-[#FAFAFA] placeholder:text-[#8A8A84] focus:outline-none focus:border-[#4CAF50] transition-colors"
+                  />
+                  {searchInput && (
+                    <button
+                      type="button"
+                      onClick={handleClearSearch}
+                      aria-label="Limpar pesquisa"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[#7A7A74] hover:text-[#1E1E1E] dark:hover:text-[#FAFAFA]"
+                    >
+                      <X className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  className="min-h-[50px] px-6 py-3 rounded-xl text-sm font-semibold bg-[#2E7D32] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10] hover:bg-[#256628] dark:hover:bg-[#5EC062] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+                >
+                  Pesquisar
+                </button>
+              </form>
+
+              {/* Quick Theme Filter Buttons */}
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Temas rápidos">
+                {QUICK_THEMES.map((topic) => {
+                  const isSelected = activeQuery.toLowerCase() === topic.toLowerCase();
+                  return (
+                    <button
+                      key={topic}
+                      type="button"
+                      onClick={() => handleQuickTheme(topic)}
+                      className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50] ${
+                        isSelected
+                          ? 'bg-[#2E7D32] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10]'
+                          : 'bg-white dark:bg-[#1C1C1C] text-[#3E3E3A] dark:text-[#D4D4CE] border border-[#E6E6E2] dark:border-[#2C2C2C] hover:border-[#4CAF50]'
+                      }`}
+                    >
+                      {topic}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Results Header */}
+              <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs sm:text-sm font-medium text-[#5C5C58] dark:text-[#A8A8A4]">
+                  {searchModeLabel}
+                  {!lookupLoading && results.length > 0 && (
+                    <span className="ml-2 tabular-nums">
+                      · {results.length} {results.length === 1 ? 'versículo' : 'versículos'}
+                    </span>
+                  )}
+                </p>
+
+                {activeQuery && !lookupLoading && (
+                  <button
+                    type="button"
+                    onClick={handleClearSearch}
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium text-[#5C5C58] dark:text-[#A8A8A4] hover:text-[#1E1E1E] dark:hover:text-[#FAFAFA] hover:bg-[#F4F4F1] dark:hover:bg-[#242424] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Limpar filtro</span>
+                  </button>
+                )}
+              </div>
+
+              {lookupError && (
+                <div
+                  role="alert"
+                  className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs sm:text-sm text-amber-800 dark:text-amber-200"
+                >
+                  {lookupError}
+                </div>
+              )}
+
+              {lookupLoading ? (
+                <div className="py-12 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#E6E6E2] dark:border-[#2C2C2C] flex flex-col items-center justify-center gap-3 text-center">
+                  <Loader2 className="w-7 h-7 text-[#4CAF50] animate-spin" aria-hidden="true" />
+                  <p className="text-sm font-medium text-[#1E1E1E] dark:text-[#FAFAFA]">
+                    Consultando a Bíblia Livre para “{activeQuery}”…
+                  </p>
+                </div>
+              ) : results.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {results.map((verse) => (
+                    <VerseCard
+                      key={verse.id}
+                      verse={verse}
+                      isFavorite={isVerseFavorited(favorites, verse)}
+                      onToggleFavorite={handleToggleFavorite}
+                      onOpenContext={handleOpenContext}
+                      onOpenImageStudio={handleOpenImageStudio}
+                      onRecordAction={recordHistory}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="py-12 px-6 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#E6E6E2] dark:border-[#2C2C2C] text-center space-y-4">
+                  <div className="space-y-1.5 max-w-md mx-auto">
+                    <p className="text-sm font-medium text-[#1E1E1E] dark:text-[#FAFAFA]">
+                      Nenhum versículo encontrado para “{activeQuery}”.
+                    </p>
+                    <p className="text-xs text-[#5C5C58] dark:text-[#A8A8A4] leading-relaxed">
+                      Escolha um tema acima ou pesquise qualquer capítulo e versículo diretamente na Bíblia Livre, como Salmos 121:1 ou Mateus 5:3.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleQuickTheme('Salmos 121:1')}
+                      className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold bg-[#2E7D32] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10]"
+                    >
+                      Buscar Salmos 121:1
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickTheme('Mateus 5:3')}
+                      className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-medium bg-[#E8F5E9] dark:bg-[#1E2E20] text-[#2E7D32] dark:text-[#66BB6A]"
+                    >
+                      Buscar Mateus 5:3
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleClearSearch}
+                      className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-medium bg-[#F4F4F1] dark:bg-[#262626] text-[#1E1E1E] dark:text-[#FAFAFA]"
+                    >
+                      Ver seleção inicial
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Santo do Dia Spotlight on Home */}
+            <SaintOfTheDay
+              saint={selectedSaint}
+              onOpenImageStudio={setImageSaint}
+              compact
+              onExploreMore={() => switchTab('santo')}
+            />
+          </>
+        )}
+
+        {activeTab === 'santo' && (
+          <div className="space-y-6 animate-fade-in">
+            <div>
+              <h1 className="font-serif text-3xl font-semibold text-[#1E1E1E] dark:text-[#FAFAFA]">
+                Santo do Dia
+              </h1>
+              <p className="mt-1 text-sm text-[#5C5C58] dark:text-[#A8A8A4]">
+                Conheça a história, inspire-se na frase do dia e gere uma imagem pronta para compartilhar.
+              </p>
+            </div>
+            <SaintOfTheDay
+              saint={selectedSaint}
+              allSaints={SAINTS_DATA}
+              onSelectSaint={setSelectedSaint}
+              onOpenImageStudio={setImageSaint}
+            />
+          </div>
+        )}
+
+        {activeTab === 'favoritos' && (
+          <section className="space-y-6 animate-fade-in" aria-labelledby="favoritos-heading">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h1
+                  id="favoritos-heading"
+                  className="font-serif text-3xl font-semibold text-[#1E1E1E] dark:text-[#FAFAFA]"
+                >
+                  Versículos Favoritos
+                </h1>
+                <p className="mt-1 text-sm text-[#5C5C58] dark:text-[#A8A8A4]">
+                  Salvos localmente no seu navegador para reler e compartilhar sempre que precisar.
+                </p>
+              </div>
+              <span className="text-xs font-medium text-[#5C5C58] dark:text-[#A8A8A4] tabular-nums">
+                {favorites.length} {favorites.length === 1 ? 'versículo salvo' : 'versículos salvos'}
+              </span>
+            </div>
+
+            {favorites.length === 0 ? (
+              <div className="py-16 px-6 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#E6E6E2] dark:border-[#2C2C2C] text-center space-y-4">
+                <Heart className="w-8 h-8 mx-auto text-[#8A8A84]" aria-hidden="true" />
+                <div>
+                  <p className="text-base font-medium text-[#1E1E1E] dark:text-[#FAFAFA]">
+                    Você ainda não favoritou nenhum versículo
+                  </p>
+                  <p className="mt-1 text-sm text-[#5C5C58] dark:text-[#A8A8A4]">
+                    Toque no coração em qualquer versículo para guardá-lo na sua coleção pessoal.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('inicio')}
+                  className="min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#2E7D32] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10]"
+                >
+                  Explorar versículos
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {favorites.map((verse) => (
+                  <VerseCard
+                    key={verse.id}
+                    verse={verse}
+                    isFavorite
+                    onToggleFavorite={handleToggleFavorite}
+                    onOpenContext={handleOpenContext}
+                    onOpenImageStudio={handleOpenImageStudio}
+                    onRecordAction={recordHistory}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {activeTab === 'historico' && (
+          <section className="space-y-6 animate-fade-in" aria-labelledby="historico-heading">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h1
+                  id="historico-heading"
+                  className="font-serif text-3xl font-semibold text-[#1E1E1E] dark:text-[#FAFAFA]"
+                >
+                  Histórico Recente
+                </h1>
+                <p className="mt-1 text-sm text-[#5C5C58] dark:text-[#A8A8A4]">
+                  Últimos versículos visualizados, copiados, ilustrados ou compartilhados.
+                </p>
+              </div>
+
+              {history.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setHistory([])}
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-medium text-[#5C5C58] dark:text-[#A8A8A4] hover:text-red-600 dark:hover:text-red-400 hover:bg-[#F4F4F1] dark:hover:bg-[#242424] transition-colors"
+                >
+                  <Trash2 className="w-4 h-4" aria-hidden="true" />
+                  <span>Limpar histórico</span>
+                </button>
+              )}
+            </div>
+
+            {history.length === 0 ? (
+              <div className="py-16 px-6 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#E6E6E2] dark:border-[#2C2C2C] text-center space-y-4">
+                <Clock className="w-8 h-8 mx-auto text-[#8A8A84]" aria-hidden="true" />
+                <div>
+                  <p className="text-base font-medium text-[#1E1E1E] dark:text-[#FAFAFA]">
+                    Seu histórico ainda está vazio
+                  </p>
+                  <p className="mt-1 text-sm text-[#5C5C58] dark:text-[#A8A8A4]">
+                    Ao abrir o contexto bíblico, copiar, gerar imagem ou compartilhar um versículo, ele aparecerá aqui.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('inicio')}
+                  className="min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#2E7D32] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10]"
+                >
+                  Ir para o início
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {history.map((entry) => (
+                  <VerseCard
+                    key={`${entry.verse.reference}-${entry.viewedAt}`}
+                    verse={entry.verse}
+                    isFavorite={isVerseFavorited(favorites, entry.verse)}
+                    onToggleFavorite={handleToggleFavorite}
+                    onOpenContext={handleOpenContext}
+                    onOpenImageStudio={handleOpenImageStudio}
+                    onRecordAction={recordHistory}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+      </main>
+
+      <footer className="mt-12 border-t border-[#E6E6E2] dark:border-[#262626] py-8 px-4 sm:px-6">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#6E6E68] dark:text-[#9A9A94] text-center sm:text-left">
+          <p className="font-serif text-sm text-[#1E1E1E] dark:text-[#FAFAFA]">
+            Uma palavra de Fé 📖
+          </p>
+          <p>
+            Textos: Almeida (Domínio Público) e Bíblia Livre (CC-BY 4.0 · uso comercial livre) · Imagens: CC0 e Domínio Público.
+          </p>
+        </div>
+      </footer>
+
+      {/* Mobile Bottom Navigation Bar (<= 58px height to stay well under 15% mobile sticky cap with header) */}
+      <nav
+        aria-label="Navegação móvel"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-white/95 dark:bg-[#161616]/95 backdrop-blur-md border-t border-[#E6E6E2] dark:border-[#262626] grid grid-cols-4"
+      >
+        <button
+          type="button"
+          onClick={() => switchTab('inicio')}
+          aria-current={activeTab === 'inicio' ? 'page' : undefined}
+          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+            activeTab === 'inicio'
+              ? 'text-[#2E7D32] dark:text-[#4CAF50]'
+              : 'text-[#5C5C58] dark:text-[#A8A8A4]'
+          }`}
+        >
+          <BookOpen className="w-4 h-4" aria-hidden="true" />
+          <span>Início</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => switchTab('santo')}
+          aria-current={activeTab === 'santo' ? 'page' : undefined}
+          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+            activeTab === 'santo'
+              ? 'text-[#2E7D32] dark:text-[#4CAF50]'
+              : 'text-[#5C5C58] dark:text-[#A8A8A4]'
+          }`}
+        >
+          <Sparkles className="w-4 h-4" aria-hidden="true" />
+          <span>Santo</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => switchTab('favoritos')}
+          aria-current={activeTab === 'favoritos' ? 'page' : undefined}
+          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+            activeTab === 'favoritos'
+              ? 'text-[#2E7D32] dark:text-[#4CAF50]'
+              : 'text-[#5C5C58] dark:text-[#A8A8A4]'
+          }`}
+        >
+          <Heart className="w-4 h-4" aria-hidden="true" />
+          <span>Favoritos</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => switchTab('historico')}
+          aria-current={activeTab === 'historico' ? 'page' : undefined}
+          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+            activeTab === 'historico'
+              ? 'text-[#2E7D32] dark:text-[#4CAF50]'
+              : 'text-[#5C5C58] dark:text-[#A8A8A4]'
+          }`}
+        >
+          <Clock className="w-4 h-4" aria-hidden="true" />
+          <span>Histórico</span>
+        </button>
+      </nav>
+
+      {/* Modals */}
+      <ChapterContextModal verse={contextVerse} onClose={() => setContextVerse(null)} />
+      <VerseImageModal verse={imageVerse} onClose={() => setImageVerse(null)} />
+      <SaintImageModal saint={imageSaint} onClose={() => setImageSaint(null)} />
+    </div>
+  );
+}
