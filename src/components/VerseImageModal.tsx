@@ -1,10 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Download, Loader2, RefreshCw, X } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  Download,
+  Instagram,
+  Loader2,
+  RefreshCw,
+  Share2,
+  X,
+} from 'lucide-react';
 import type { PosterStyle, Verse, VerseIllustrationResult } from '../types';
 import { fetchVerseIllustration } from '../api/verses';
 import { POSTER_HEIGHT, POSTER_WIDTH, renderVersePosterToCanvas } from '../utils/posterCanvas';
 import { buildWhatsAppShareUrl, formatVerseForClipboard } from '../utils/bibleUtils';
-import { WhatsAppIcon } from './VerseCard';
+import {
+  buildFacebookShareUrl,
+  copyTextToClipboard,
+  downloadCanvasPng,
+  shareCanvasImageToApps,
+  type ShareTarget,
+} from '../utils/shareUtils';
+import { FacebookIcon, WhatsAppIcon } from './VerseCard';
 
 interface VerseImageModalProps {
   verse: Verse | null;
@@ -25,11 +41,14 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
   const [error, setError] = useState<string | null>(null);
   const [copiedCaption, setCopiedCaption] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     setOffset(0);
     setStyle('editorial');
+    setShareFeedback(null);
   }, [verse?.id]);
 
   useEffect(() => {
@@ -78,33 +97,57 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
 
   if (!verse) return null;
 
-  function handleDownloadPng() {
-    const canvas = canvasRef.current;
-    if (!canvas || !verse) return;
-    const link = document.createElement('a');
-    const slug = verse.reference
+  function buildFilename() {
+    const slug = verse!.reference
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-');
-    link.download = `uma-palavra-de-fe-${slug}-1080x1350.png`;
-    link.href = canvas.toDataURL('image/png');
-    link.click();
+    return `uma-palavra-de-fe-${slug}-1080x1350.png`;
+  }
+
+  function buildCaption() {
+    return `${formatVerseForClipboard(verse!)}\n\n#UmaPalavraDeFe #Biblia #VersiculoDoDia #Fe`;
+  }
+
+  function handleDownloadPng() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    downloadCanvasPng(canvas, buildFilename());
     setDownloaded(true);
+    setShareFeedback('Imagem 4:5 (1080×1350px) salva no seu dispositivo.');
     window.setTimeout(() => setDownloaded(false), 2200);
   }
 
-  async function handleCopyInstagramCaption() {
-    if (!verse) return;
-    const caption = `${formatVerseForClipboard(verse)}\n\n#UmaPalavraDeFe #Biblia #VersiculoDoDia #Fe`;
+  async function handleShareImage(target: ShareTarget) {
+    const canvas = canvasRef.current;
+    if (!canvas || !verse || sharing) return;
+    setSharing(true);
+    setShareFeedback(null);
     try {
-      await navigator.clipboard.writeText(caption);
-    } catch {
-      // Fallback
+      const result = await shareCanvasImageToApps({
+        canvas,
+        filename: buildFilename(),
+        title: `${verse.reference} — Uma palavra de Fé`,
+        text: buildCaption(),
+        target,
+      });
+      if (result.message) {
+        setShareFeedback(result.message);
+      }
+    } finally {
+      setSharing(false);
     }
+  }
+
+  async function handleCopyCaption() {
+    await copyTextToClipboard(buildCaption());
     setCopiedCaption(true);
+    setShareFeedback('Legenda copiada para colar no Instagram, Status ou Facebook.');
     window.setTimeout(() => setCopiedCaption(false), 2000);
   }
+
+  const disabledActions = loading || !illustration || sharing;
 
   return (
     <div
@@ -120,7 +163,7 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
         <header className="flex items-center justify-between gap-4 px-6 py-4 bg-white dark:bg-[#1E1E1E] border-b border-[#E6E6E2] dark:border-[#2C2C2C]">
           <div className="min-w-0">
             <p className="text-xs font-medium text-[#2E7D32] dark:text-[#66BB6A]">
-              Ilustração CC0 / Domínio Público · Proporção 4:5 ({POSTER_WIDTH}×{POSTER_HEIGHT}px)
+              Imagem HD CC0 / Domínio Público · 4:5 ({POSTER_WIDTH}×{POSTER_HEIGHT}px)
             </p>
             <h2
               id="verse-image-modal-title"
@@ -156,100 +199,174 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
                 {loading && (
                   <div className="absolute inset-0 bg-black/65 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center text-white gap-3">
                     <Loader2 className="w-7 h-7 text-[#4CAF50] animate-spin" aria-hidden="true" />
-                    <p className="text-sm font-medium">Buscando imagem CC0 / Domínio Público…</p>
+                    <p className="text-sm font-medium">Buscando imagem HD CC0 / Domínio Público…</p>
                     <p className="text-xs text-white/75">
-                      Compondo arte em 1080×1350px livre para uso comercial.
+                      Consultando Openverse, Art Institute, Cleveland Museum e Wikimedia.
                     </p>
                   </div>
                 )}
               </div>
 
               {illustration && !loading && (
-                <p className="mt-3 text-xs text-center text-[#5C5C58] dark:text-[#A8A8A4] max-w-[360px]">
-                  {illustration.sourceTitle} · {illustration.sourceAuthor} · {illustration.license}
-                </p>
+                <div className="mt-3 text-xs text-center text-[#5C5C58] dark:text-[#A8A8A4] max-w-[360px] space-y-0.5">
+                  <p className="font-medium text-[#1E1E1E] dark:text-[#E5E5E0]">
+                    {illustration.sourceTitle}
+                  </p>
+                  <p>
+                    {illustration.sourceName || illustration.sourceAuthor} · {illustration.license}
+                  </p>
+                </div>
               )}
             </div>
 
-            {/* Right: Controls & Sharing */}
-            <div className="lg:col-span-6 flex flex-col justify-between gap-6">
-              <div>
-                <p className="text-xs font-medium text-[#5C5C58] dark:text-[#A8A8A4]">
-                  Cena ilustrada
-                </p>
-                <p className="mt-1.5 text-sm text-[#1E1E1E] dark:text-[#FAFAFA] leading-relaxed">
-                  {illustration?.sceneDescription || `Ilustração inspirada na mensagem de ${verse.reference}.`}
-                </p>
+            {/* Right: Controls & Multi-App Image Sharing */}
+            <div className="lg:col-span-6 flex flex-col justify-between gap-5">
+              <div className="space-y-5">
+                <div>
+                  <p className="text-xs font-medium text-[#5C5C58] dark:text-[#A8A8A4]">
+                    Cena ilustrada
+                  </p>
+                  <p className="mt-1 text-sm text-[#1E1E1E] dark:text-[#FAFAFA] leading-relaxed">
+                    {illustration?.sceneDescription ||
+                      `Ilustração inspirada na mensagem de ${verse.reference}.`}
+                  </p>
+                </div>
 
                 {error && (
-                  <div className="mt-4 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+                  <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
                     {error}
                   </div>
                 )}
 
-                <div className="mt-6">
-                  <p className="text-xs font-medium text-[#5C5C58] dark:text-[#A8A8A4] mb-2.5">
-                    Estilo da composição (4:5 · Instagram e Stories)
+                <div>
+                  <p className="text-xs font-medium text-[#5C5C58] dark:text-[#A8A8A4] mb-2">
+                    Estilo da composição (4:5 · Feed, Stories e Status)
                   </p>
-                  <div className="inline-flex p-1 rounded-xl bg-[#EFEFEC] dark:bg-[#242424] gap-1">
-                    {STYLE_OPTIONS.map((opt) => {
-                      const active = style === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setStyle(opt.id)}
-                          className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50] ${
-                            active
-                              ? 'bg-white dark:bg-[#141414] text-[#1E1E1E] dark:text-[#FAFAFA] shadow-xs'
-                              : 'text-[#5C5C58] dark:text-[#A8A8A4] hover:text-[#1E1E1E] dark:hover:text-[#FAFAFA]'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex p-1 rounded-xl bg-[#EFEFEC] dark:bg-[#242424] gap-1">
+                      {STYLE_OPTIONS.map((opt) => {
+                        const active = style === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setStyle(opt.id)}
+                            className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50] ${
+                              active
+                                ? 'bg-white dark:bg-[#141414] text-[#1E1E1E] dark:text-[#FAFAFA] shadow-xs'
+                                : 'text-[#5C5C58] dark:text-[#A8A8A4] hover:text-[#1E1E1E] dark:hover:text-[#FAFAFA]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
 
-                <div className="mt-6">
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => setOffset((prev) => prev + 1)}
-                    className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-medium bg-white dark:bg-[#242424] border border-[#E6E6E2] dark:border-[#323232] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors disabled:opacity-50 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
-                  >
-                    <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-                    <span>Buscar outra imagem CC0 / Domínio Público</span>
-                  </button>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => setOffset((prev) => prev + 1)}
+                      className="inline-flex items-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-medium bg-white dark:bg-[#242424] border border-[#E6E6E2] dark:border-[#323232] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors disabled:opacity-50 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                      <span>Outra imagem HD</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              <div className="pt-5 border-t border-[#E6E6E2] dark:border-[#2C2C2C] flex flex-col gap-2.5">
+              {/* Share Image to ALL Mobile Apps */}
+              <div className="pt-5 border-t border-[#E6E6E2] dark:border-[#2C2C2C] space-y-3">
                 <button
                   type="button"
-                  disabled={loading || !illustration}
-                  onClick={handleDownloadPng}
+                  disabled={disabledActions}
+                  onClick={() => handleShareImage('all')}
                   className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 rounded-xl text-sm font-semibold bg-[#2E7D32] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10] hover:bg-[#256628] dark:hover:bg-[#5EC062] transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
                 >
-                  {downloaded ? (
-                    <>
-                      <Check className="w-4 h-4" aria-hidden="true" />
-                      <span>Imagem PNG salva (1080×1350)</span>
-                    </>
-                  ) : (
-                    <>
-                      <Download className="w-4 h-4" aria-hidden="true" />
-                      <span>Baixar imagem 4:5 (1080×1350px)</span>
-                    </>
-                  )}
+                  <Share2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Compartilhar imagem nos apps do celular</span>
                 </button>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <p className="text-[11px] text-[#5C5C58] dark:text-[#A8A8A4] leading-relaxed">
+                  Abre o menu do aparelho para enviar a imagem diretamente para WhatsApp, WhatsApp Business, Status, Instagram (Feed/Stories) e Facebook.
+                </p>
+
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={handleCopyInstagramCaption}
-                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-medium bg-white dark:bg-[#242424] border border-[#E6E6E2] dark:border-[#323232] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors whitespace-nowrap"
+                    disabled={disabledActions}
+                    onClick={() => handleShareImage('whatsapp')}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 py-2 rounded-xl text-xs font-medium bg-[#E8F5E9] dark:bg-[#1E2E20] text-[#2E7D32] dark:text-[#66BB6A] hover:bg-[#DCEDD9] dark:hover:bg-[#263C29] transition-colors disabled:opacity-50"
+                  >
+                    <WhatsAppIcon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">WhatsApp / Business</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={disabledActions}
+                    onClick={() => handleShareImage('whatsapp-status')}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 py-2 rounded-xl text-xs font-medium bg-[#E8F5E9] dark:bg-[#1E2E20] text-[#2E7D32] dark:text-[#66BB6A] hover:bg-[#DCEDD9] dark:hover:bg-[#263C29] transition-colors disabled:opacity-50"
+                  >
+                    <WhatsAppIcon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Status WhatsApp</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={disabledActions}
+                    onClick={() => handleShareImage('instagram')}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 py-2 rounded-xl text-xs font-medium bg-white dark:bg-[#242424] border border-[#E6E6E2] dark:border-[#323232] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors disabled:opacity-50"
+                  >
+                    <Instagram className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">Instagram Feed/Stories</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={disabledActions}
+                    onClick={() => handleShareImage('facebook')}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 py-2 rounded-xl text-xs font-medium bg-white dark:bg-[#242424] border border-[#E6E6E2] dark:border-[#323232] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors disabled:opacity-50"
+                  >
+                    <FacebookIcon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Facebook</span>
+                  </button>
+                </div>
+
+                {shareFeedback && (
+                  <div
+                    role="status"
+                    className="p-3 rounded-xl bg-[#E8F5E9] dark:bg-[#1B2D1D] border border-[#4CAF50]/30 text-xs text-[#1B5E20] dark:text-[#A5D6A7] leading-relaxed"
+                  >
+                    {shareFeedback}
+                  </div>
+                )}
+
+                <div className="pt-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={disabledActions}
+                    onClick={handleDownloadPng}
+                    className="inline-flex items-center justify-center gap-2 min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-medium bg-white dark:bg-[#242424] border border-[#E6E6E2] dark:border-[#323232] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors disabled:opacity-50 whitespace-nowrap"
+                  >
+                    {downloaded ? (
+                      <>
+                        <Check className="w-4 h-4 text-[#2E7D32] dark:text-[#4CAF50]" aria-hidden="true" />
+                        <span>PNG HD salvo</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="w-4 h-4" aria-hidden="true" />
+                        <span>Baixar PNG (1080×1350)</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyCaption}
+                    className="inline-flex items-center justify-center gap-2 min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-medium bg-white dark:bg-[#242424] border border-[#E6E6E2] dark:border-[#323232] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors whitespace-nowrap"
                   >
                     {copiedCaption ? (
                       <>
@@ -259,19 +376,28 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
                     ) : (
                       <>
                         <Copy className="w-4 h-4" aria-hidden="true" />
-                        <span>Legenda Instagram</span>
+                        <span>Copiar legenda</span>
                       </>
                     )}
                   </button>
+                </div>
 
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5C5C58] dark:text-[#A8A8A4] pt-1">
                   <a
                     href={buildWhatsAppShareUrl(verse)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-medium bg-[#E8F5E9] dark:bg-[#1E2E20] text-[#2E7D32] dark:text-[#66BB6A] hover:bg-[#DCEDD9] dark:hover:bg-[#263C29] transition-colors whitespace-nowrap"
+                    className="hover:text-[#2E7D32] dark:hover:text-[#66BB6A] underline underline-offset-4"
                   >
-                    <WhatsAppIcon className="w-4 h-4 shrink-0" />
-                    <span>Enviar no WhatsApp</span>
+                    Enviar texto no WhatsApp Web
+                  </a>
+                  <a
+                    href={buildFacebookShareUrl(formatVerseForClipboard(verse))}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#2E7D32] dark:hover:text-[#66BB6A] underline underline-offset-4"
+                  >
+                    Compartilhar texto no Facebook
                   </a>
                 </div>
               </div>

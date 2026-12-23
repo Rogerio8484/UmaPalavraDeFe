@@ -9,7 +9,7 @@ export interface Verse {
   keywords?: string[];
   translation: string;
   reflection?: string;
-  source?: 'local' | 'biblia-livre';
+  source?: 'local' | 'biblia-livre' | 'internet-almeida';
 }
 
 export interface ChapterVerse {
@@ -29,7 +29,8 @@ export interface BibleChapter {
 
 export interface VerseIllustrationResult {
   imageUrl: string;
-  sourceType: 'openverse' | 'wikimedia' | 'curated';
+  sourceType: 'openverse' | 'artic' | 'cleveland' | 'wikimedia' | 'curated';
+  sourceName?: string;
   sourceTitle: string;
   sourceAuthor: string;
   license: string;
@@ -49,6 +50,8 @@ export interface Saint {
   biography: string;
   quote: string;
   imageUrl: string;
+  imageLicense?: string;
+  sourceNote?: string;
 }
 
 export type HistoryAction = 'visualizado' | 'contexto' | 'copiado' | 'compartilhado' | 'imagem';

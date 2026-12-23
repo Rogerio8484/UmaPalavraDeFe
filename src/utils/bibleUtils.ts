@@ -100,11 +100,15 @@ export function getDailyVerseIndex(date: Date, total: number): number {
   return Math.abs(seed) % total;
 }
 
-export function getSaintForDate(date: Date, saints: Saint[]): Saint {
+export function findExactSaintForDate(date: Date, saints: Saint[]): Saint | null {
   const mm = String(date.getMonth() + 1).padStart(2, '0');
   const dd = String(date.getDate()).padStart(2, '0');
   const key = `${mm}-${dd}`;
-  const exact = saints.find((s) => s.feastMonthDay === key);
+  return saints.find((s) => s.feastMonthDay === key) ?? null;
+}
+
+export function getSaintForDate(date: Date, saints: Saint[]): Saint {
+  const exact = findExactSaintForDate(date, saints);
   if (exact) return exact;
   const idx = getDailyVerseIndex(date, saints.length);
   return saints[idx];

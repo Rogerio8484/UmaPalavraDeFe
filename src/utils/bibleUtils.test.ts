@@ -158,3 +158,17 @@ test('isCommercialFreeLicense allows only CC0 / Public Domain and rejects ShareA
   assert.equal(isCommercialFreeLicense('Fair use'), false);
   assert.equal(isCommercialFreeLicense('All rights reserved'), false);
 });
+
+test('findExactSaintForDate matches only the exact month-day and never returns a wrong-date saint', async () => {
+  const { findExactSaintForDate } = await import('./bibleUtils');
+  const { buildFacebookShareUrl } = await import('./shareUtils');
+
+  const dec21 = new Date(2026, 11, 21);
+  const nov22 = new Date(2026, 10, 22);
+  assert.equal(findExactSaintForDate(dec21, SAMPLE_SAINTS)?.id, 'pedro');
+  assert.equal(findExactSaintForDate(nov22, SAMPLE_SAINTS), null);
+
+  const fbUrl = buildFacebookShareUrl('O Senhor é o meu pastor', 'https://example.com');
+  assert.ok(fbUrl.startsWith('https://www.facebook.com/sharer/sharer.php?'));
+  assert.ok(fbUrl.includes('O+Senhor') || decodeURIComponent(fbUrl).includes('O Senhor'));
+});

@@ -2,6 +2,21 @@ import type { Saint } from '../types';
 
 export const SAINTS_DATA: Saint[] = [
   {
+    id: 'santa-francisca-xavier-cabrini',
+    name: 'Santa Francisca Xavier Cabrini',
+    title: 'Virgem e Fundadora das Missionárias do Sagrado Coração',
+    feastMonthDay: '12-22',
+    feastDateLabel: '22 de dezembro',
+    lifespan: '1850 – 1917',
+    patronage: 'Migrantes, educadores e obras de caridade',
+    biography:
+      'Religiosa italiana naturalizada norte-americana, Santa Francisca Xavier Cabrini (Madre Cabrini) dedicou sua vida ao acolhimento de migrantes, órfãos e enfermos. Fundou dezenas de escolas, hospitais e lares de caridade em vários continentes, tornando-se exemplo luminoso de coragem missionária e serviço aos mais vulneráveis.',
+    quote:
+      'Tudo posso naquele que me fortalece: o amor não conhece fronteiras nem mares intransponíveis.',
+    imageUrl: '/src/assets/images/bible_scene_olive_light_1797891549030.jpg',
+    imageLicense: 'Acervo Próprio · Uso Comercial Livre (CC0)',
+  },
+  {
     id: 'sao-pedro-canisio',
     name: 'São Pedro Canísio',
     title: 'Presbítero e Doutor da Igreja',
@@ -14,6 +29,7 @@ export const SAINTS_DATA: Saint[] = [
     quote:
       'Se tendes muito o que fazer, com a ajuda de Deus encontrareis tempo para tudo aquilo que o amor vos pede.',
     imageUrl: '/src/assets/images/saint_pedro_canisio_1797891546376.jpg',
+    imageLicense: 'Acervo Próprio · Uso Comercial Livre (CC0)',
   },
   {
     id: 'sao-francisco-de-assis',

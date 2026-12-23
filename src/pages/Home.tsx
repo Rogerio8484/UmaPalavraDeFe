@@ -11,6 +11,7 @@ import {
   Moon,
   RefreshCw,
   Search,
+  Share2,
   Sparkles,
   Sun,
   Trash2,
@@ -19,17 +20,24 @@ import {
 import type { ActiveTab, HistoryAction, HistoryEntry, Saint, Verse } from '../types';
 import { CURATED_VERSES, QUICK_THEMES } from '../data/versesData';
 import { SAINTS_DATA } from '../data/saintsData';
-import { getVerseOfTheDay, lookupBibleReference, searchCuratedVerses } from '../api/verses';
+import {
+  fetchSaintOfTheDay,
+  getVerseOfTheDay,
+  lookupBibleReference,
+  searchCuratedVerses,
+  searchInternetBible,
+} from '../api/verses';
 import {
   buildWhatsAppShareUrl,
+  findExactSaintForDate,
   formatPortugueseDate,
   formatVerseForClipboard,
-  getSaintForDate,
   isVerseFavorited,
   parseReferenceQuery,
   pushHistoryList,
   toggleFavoriteList,
 } from '../utils/bibleUtils';
+import { copyTextToClipboard, shareTextToMobileApps } from '../utils/shareUtils';
 import { useTheme } from '../hooks/useTheme';
 import { VerseCard, WhatsAppIcon } from '../components/VerseCard';
 import { SaintOfTheDay } from '../components/SaintOfTheDay';
@@ -58,18 +66,25 @@ export function Home() {
   const [dailyOffset, setDailyOffset] = useState(0);
   const dailyVerse = useMemo(() => getVerseOfTheDay(dailyOffset), [dailyOffset]);
   const [copiedDaily, setCopiedDaily] = useState(false);
+  const [sharedDailyApps, setSharedDailyApps] = useState(false);
 
-  // Santo do Dia
-  const defaultSaint = useMemo(() => getSaintForDate(new Date(), SAINTS_DATA), []);
-  const [selectedSaint, setSelectedSaint] = useState<Saint>(defaultSaint);
+  // Santo do Dia (always calendar-accurate for today or selected date)
+  const [saintDate, setSaintDate] = useState<Date>(() => new Date());
+  const [selectedSaint, setSelectedSaint] = useState<Saint | null>(() =>
+    findExactSaintForDate(new Date(), SAINTS_DATA),
+  );
+  const [saintLoading, setSaintLoading] = useState<boolean>(
+    () => !findExactSaintForDate(new Date(), SAINTS_DATA),
+  );
 
-  // Search & Verses
+  // Search & Verses (curated + full 31,102-verse public-domain internet Bible)
   const [searchInput, setSearchInput] = useState('');
   const [activeQuery, setActiveQuery] = useState('');
   const [results, setResults] = useState<Verse[]>(CURATED_VERSES.slice(0, 8));
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [searchModeLabel, setSearchModeLabel] = useState('Seleção de versículos para meditar');
+  const [totalInternetMatches, setTotalInternetMatches] = useState<number | null>(null);
   const searchSeqRef = useRef(0);
 
   // Persistence: Favorites & History
@@ -99,6 +114,63 @@ export function Home() {
     }
   }, [history]);
 
+  useEffect(() => {
+    let cancelled = false;
+    const exactLocal = findExactSaintForDate(saintDate, SAINTS_DATA);
+    if (exactLocal) {
+      setSelectedSaint(exactLocal);
+      setSaintLoading(false);
+    } else {
+      setSaintLoading(true);
+    }
+
+    fetchSaintOfTheDay(saintDate)
+      .then((liveSaint) => {
+        if (!cancelled) {
+          setSelectedSaint(liveSaint);
+          setSaintLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSaintLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [saintDate]);
+
+  const isSaintToday = useMemo(() => {
+    const now = new Date();
+    return (
+      saintDate.getMonth() === now.getMonth() && saintDate.getDate() === now.getDate()
+    );
+  }, [saintDate]);
+
+  const saintDateDisplayLabel = useMemo(() => {
+    return new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long' }).format(saintDate);
+  }, [saintDate]);
+
+  function handleShiftSaintDate(deltaDays: number) {
+    setSaintDate((prev) => {
+      const next = new Date(prev);
+      next.setDate(next.getDate() + deltaDays);
+      return next;
+    });
+  }
+
+  function handleSelectCuratedSaint(saint: Saint) {
+    const [mm, dd] = saint.feastMonthDay.split('-').map(Number);
+    if (mm && dd) {
+      const target = new Date();
+      target.setMonth(mm - 1, dd);
+      setSaintDate(target);
+    }
+    setSelectedSaint(saint);
+  }
+
   const todayFormatted = useMemo(() => {
     const label = formatPortugueseDate(new Date());
     return label.charAt(0).toUpperCase() + label.slice(1);
@@ -123,22 +195,22 @@ export function Home() {
   }
 
   async function handleCopyDaily() {
-    const formatted = formatVerseForClipboard(dailyVerse);
-    try {
-      await navigator.clipboard.writeText(formatted);
-    } catch {
-      const textarea = document.createElement('textarea');
-      textarea.value = formatted;
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand('copy');
-      document.body.removeChild(textarea);
-    }
+    await copyTextToClipboard(formatVerseForClipboard(dailyVerse));
     setCopiedDaily(true);
     recordHistory(dailyVerse, 'copiado');
     window.setTimeout(() => setCopiedDaily(false), 2000);
+  }
+
+  async function handleShareDailyApps() {
+    const status = await shareTextToMobileApps({
+      title: `${dailyVerse.reference} — Uma palavra de Fé`,
+      text: formatVerseForClipboard(dailyVerse),
+    });
+    if (status === 'shared' || status === 'copied') {
+      recordHistory(dailyVerse, 'compartilhado');
+      setSharedDailyApps(true);
+      window.setTimeout(() => setSharedDailyApps(false), 2000);
+    }
   }
 
   async function runSearch(query: string) {
@@ -146,6 +218,7 @@ export function Home() {
     const trimmed = query.trim();
     setActiveQuery(trimmed);
     setLookupError(null);
+    setTotalInternetMatches(null);
 
     if (!trimmed) {
       setLookupLoading(false);
@@ -160,7 +233,7 @@ export function Home() {
     if (parsedRef) {
       setResults(localMatches);
       setLookupLoading(true);
-      setSearchModeLabel(`Consultando “${trimmed}” na Bíblia Livre…`);
+      setSearchModeLabel(`Consultando “${trimmed}” na Bíblia completa…`);
       try {
         const directVerses = await lookupBibleReference(
           parsedRef.book,
@@ -201,13 +274,57 @@ export function Home() {
       return;
     }
 
-    setLookupLoading(false);
+    // Show curated matches immediately, then enrich with full 31,102-verse internet Bible search
     setResults(localMatches);
+    setLookupLoading(localMatches.length === 0);
     setSearchModeLabel(
       localMatches.length > 0
-        ? `Versículos sobre “${trimmed}”`
-        : `Nenhum versículo encontrado para “${trimmed}”`,
+        ? `Versículos sobre “${trimmed}” (ampliando na Bíblia completa…)`
+        : `Pesquisando “${trimmed}” nos 66 livros da Bíblia na internet…`,
     );
+
+    try {
+      const internetRes = await searchInternetBible(trimmed);
+      if (seq !== searchSeqRef.current) return;
+
+      const merged: Verse[] = [...localMatches];
+      for (const webVerse of internetRes.verses) {
+        if (
+          !merged.some(
+            (v) =>
+              v.book.toLowerCase() === webVerse.book.toLowerCase() &&
+              v.chapter === webVerse.chapter &&
+              v.verse === webVerse.verse,
+          )
+        ) {
+          merged.push(webVerse);
+        }
+      }
+
+      setResults(merged);
+      setTotalInternetMatches(internetRes.totalMatches > merged.length ? internetRes.totalMatches : null);
+      setSearchModeLabel(
+        merged.length > 0
+          ? `Resultados na Bíblia completa (66 livros) para “${trimmed}”`
+          : `Nenhum versículo encontrado para “${trimmed}”`,
+      );
+    } catch (err) {
+      if (seq !== searchSeqRef.current) return;
+      if (localMatches.length > 0) {
+        setSearchModeLabel(`Versículos sobre “${trimmed}”`);
+      } else {
+        setLookupError(
+          err instanceof Error
+            ? err.message
+            : 'Não foi possível consultar a base bíblica da internet agora.',
+        );
+        setSearchModeLabel(`Nenhum versículo encontrado para “${trimmed}”`);
+      }
+    } finally {
+      if (seq === searchSeqRef.current) {
+        setLookupLoading(false);
+      }
+    }
   }
 
   function handleSearchSubmit(e: FormEvent) {
@@ -227,6 +344,7 @@ export function Home() {
     setSearchInput('');
     setActiveQuery('');
     setLookupError(null);
+    setTotalInternetMatches(null);
     setResults(CURATED_VERSES.slice(0, 8));
     setSearchModeLabel('Seleção de versículos para meditar');
   }
@@ -363,24 +481,42 @@ export function Home() {
               )}
 
               <div className="mt-7 pt-6 border-t border-[#ECECE8] dark:border-[#2A2A2A] flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleOpenImageStudio(dailyVerse)}
+                  className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-[#2E7D32] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10] hover:bg-[#256628] dark:hover:bg-[#5EC062] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+                >
+                  <ImageIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Gerar e compartilhar imagem 4:5</span>
+                </button>
+
                 <a
                   href={buildWhatsAppShareUrl(dailyVerse)}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => recordHistory(dailyVerse, 'compartilhado')}
-                  className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-[#2E7D32] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10] hover:bg-[#256628] dark:hover:bg-[#5EC062] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+                  className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-[#E8F5E9] dark:bg-[#1E2E20] text-[#2E7D32] dark:text-[#66BB6A] hover:bg-[#DCEDD9] dark:hover:bg-[#263C29] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
                 >
                   <WhatsAppIcon className="w-4 h-4 shrink-0" />
-                  <span>Compartilhar no WhatsApp</span>
+                  <span>WhatsApp</span>
                 </a>
 
                 <button
                   type="button"
-                  onClick={() => handleOpenImageStudio(dailyVerse)}
+                  onClick={handleShareDailyApps}
                   className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-[#F4F4F1] dark:bg-[#262626] text-[#1E1E1E] dark:text-[#FAFAFA] hover:bg-[#E8F5E9] dark:hover:bg-[#1E2E20] hover:text-[#2E7D32] dark:hover:text-[#66BB6A] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
                 >
-                  <ImageIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Gerar imagem 4:5</span>
+                  {sharedDailyApps ? (
+                    <>
+                      <Check className="w-4 h-4 text-[#2E7D32] dark:text-[#4CAF50]" aria-hidden="true" />
+                      <span>Pronto</span>
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Outros apps</span>
+                    </>
+                  )}
                 </button>
 
                 <button
@@ -442,7 +578,7 @@ export function Home() {
                     Encontre uma palavra para o seu momento
                   </h2>
                   <p className="mt-1 text-sm text-[#5C5C58] dark:text-[#A8A8A4]">
-                    Pesquise por temas, palavras ou qualquer referência dos 66 livros da Bíblia em Português do Brasil.
+                    Pesquise qualquer palavra, sentimento, tema ou referência nos 66 livros da Bíblia (31.102 versículos em Português do Brasil).
                   </p>
                 </div>
               </div>
@@ -461,7 +597,7 @@ export function Home() {
                     type="text"
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
-                    placeholder="Digite um tema ou referência: fé, amor, família, Salmos 121:1, Mateus 5:3…"
+                    placeholder="Pesquise qualquer tema ou passagem: casamento, luto, depressão, prosperidade, Salmos 121:1…"
                     className="w-full min-h-[50px] pl-12 pr-11 py-3 rounded-xl bg-white dark:bg-[#1C1C1C] border border-[#DFDFDA] dark:border-[#2E2E2E] text-sm sm:text-[15px] text-[#1E1E1E] dark:text-[#FAFAFA] placeholder:text-[#8A8A84] focus:outline-none focus:border-[#4CAF50] transition-colors"
                   />
                   {searchInput && (
@@ -512,6 +648,7 @@ export function Home() {
                   {!lookupLoading && results.length > 0 && (
                     <span className="ml-2 tabular-nums">
                       · {results.length} {results.length === 1 ? 'versículo' : 'versículos'}
+                      {totalInternetMatches ? ` (de ${totalInternetMatches.toLocaleString('pt-BR')} encontrados)` : ''}
                     </span>
                   )}
                 </p>
@@ -598,6 +735,9 @@ export function Home() {
             {/* Santo do Dia Spotlight on Home */}
             <SaintOfTheDay
               saint={selectedSaint}
+              loading={saintLoading}
+              displayDateLabel={saintDateDisplayLabel}
+              isToday={isSaintToday}
               onOpenImageStudio={setImageSaint}
               compact
               onExploreMore={() => switchTab('santo')}
@@ -612,13 +752,18 @@ export function Home() {
                 Santo do Dia
               </h1>
               <p className="mt-1 text-sm text-[#5C5C58] dark:text-[#A8A8A4]">
-                Conheça a história, inspire-se na frase do dia e gere uma imagem pronta para compartilhar.
+                Calendário litúrgico atualizado para a data exata de hoje ({todayFormatted.toLowerCase()}), com imagem pronta para compartilhar.
               </p>
             </div>
             <SaintOfTheDay
               saint={selectedSaint}
+              loading={saintLoading}
+              displayDateLabel={saintDateDisplayLabel}
+              isToday={isSaintToday}
+              onShiftDate={handleShiftSaintDate}
+              onResetToday={() => setSaintDate(new Date())}
               allSaints={SAINTS_DATA}
-              onSelectSaint={setSelectedSaint}
+              onSelectSaint={handleSelectCuratedSaint}
               onOpenImageStudio={setImageSaint}
             />
           </div>
@@ -751,7 +896,7 @@ export function Home() {
             Uma palavra de Fé 📖
           </p>
           <p>
-            Textos: Almeida (Domínio Público) e Bíblia Livre (CC-BY 4.0 · uso comercial livre) · Imagens: CC0 e Domínio Público.
+            Textos: Almeida (Domínio Público · 66 livros) e Bíblia Livre (CC-BY 4.0 · uso comercial livre) · Imagens: Openverse, Art Institute of Chicago, Cleveland Museum of Art e Wikimedia Commons (CC0 / Domínio Público).
           </p>
         </div>
       </footer>

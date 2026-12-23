@@ -20,7 +20,11 @@ function drawCoverImage(
   y: number,
   w: number,
   h: number,
+  verticalBias = 0.5,
 ) {
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
   const imgRatio = img.width / img.height;
   const targetRatio = w / h;
 
@@ -34,7 +38,7 @@ function drawCoverImage(
     sx = (img.width - sw) / 2;
   } else {
     sh = img.width / targetRatio;
-    sy = (img.height - sh) / 2;
+    sy = (img.height - sh) * verticalBias;
   }
 
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
@@ -69,6 +73,9 @@ export async function renderVersePosterToCanvas(
   canvas.height = POSTER_HEIGHT;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
 
   if (document.fonts && document.fonts.ready) {
     await document.fonts.ready;
@@ -271,6 +278,9 @@ export async function renderSaintPosterToCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
   if (document.fonts && document.fonts.ready) {
     await document.fonts.ready;
   }
@@ -280,7 +290,7 @@ export async function renderSaintPosterToCanvas(
 
   try {
     const img = await loadImage(saint.imageUrl);
-    drawCoverImage(ctx, img, 0, 0, POSTER_WIDTH, POSTER_HEIGHT);
+    drawCoverImage(ctx, img, 0, 0, POSTER_WIDTH, POSTER_HEIGHT, 0.22);
   } catch {
     // Keep dark editorial backdrop
   }
