@@ -78,7 +78,7 @@ export function VerseCard({
   }
 
   return (
-    <article className="flex flex-col justify-between rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#E6E6E2] dark:border-[#2C2C2C] p-6 transition-colors duration-200 hover:border-[#4CAF50]/50">
+    <article className="flex flex-col justify-between rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#C8CFC5] dark:border-[#2C2C2C] shadow-xs hover:shadow-sm p-6 transition-all duration-200 hover:border-[#4CAF50]/60">
       <div>
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[#5C5C58] dark:text-[#A8A8A4]">

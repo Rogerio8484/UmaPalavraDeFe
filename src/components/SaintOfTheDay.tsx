@@ -58,7 +58,7 @@ export function SaintOfTheDay({
     return (
       <section
         aria-labelledby="santo-do-dia-heading"
-        className="rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#E6E6E2] dark:border-[#2C2C2C] p-10 flex flex-col items-center justify-center gap-3 text-center min-h-[280px]"
+        className="rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#C8CFC5] dark:border-[#2C2C2C] shadow-xs p-10 flex flex-col items-center justify-center gap-3 text-center min-h-[280px]"
       >
         <Loader2 className="w-7 h-7 text-[#4CAF50] animate-spin" aria-hidden="true" />
         <p id="santo-do-dia-heading" className="text-sm font-medium text-[#1E1E1E] dark:text-[#FAFAFA]">
@@ -93,11 +93,11 @@ export function SaintOfTheDay({
   return (
     <section
       aria-labelledby="santo-do-dia-heading"
-      className="rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#E6E6E2] dark:border-[#2C2C2C] overflow-hidden"
+      className="rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#C8CFC5] dark:border-[#2C2C2C] shadow-xs overflow-hidden"
     >
       {/* Calendar Date Bar (on full Santo tab) */}
       {!compact && onShiftDate && (
-        <div className="px-6 py-3.5 bg-[#F7F7F5] dark:bg-[#161616] border-b border-[#E6E6E2] dark:border-[#2C2C2C] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-6 py-3.5 bg-[#F2F4F0] dark:bg-[#161616] border-b border-[#D5DBD2] dark:border-[#2C2C2C] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs font-medium text-[#1E1E1E] dark:text-[#FAFAFA]">
             <Calendar className="w-4 h-4 text-[#2E7D32] dark:text-[#4CAF50]" aria-hidden="true" />
             <span>
@@ -280,7 +280,7 @@ export function SaintOfTheDay({
       </div>
 
       {!compact && allSaints && allSaints.length > 1 && onSelectSaint && (
-        <div className="px-6 py-4 bg-[#F7F7F5] dark:bg-[#161616] border-t border-[#E6E6E2] dark:border-[#2C2C2C]">
+        <div className="px-6 py-4 bg-[#F2F4F0] dark:bg-[#161616] border-t border-[#D5DBD2] dark:border-[#2C2C2C]">
           <p className="text-xs font-medium text-[#5C5C58] dark:text-[#A8A8A4] mb-3">
             Outros santos em destaque no calendário
           </p>

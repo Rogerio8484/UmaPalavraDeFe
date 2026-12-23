@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   BookOpenText,
@@ -39,11 +39,13 @@ import {
 } from '../utils/bibleUtils';
 import { copyTextToClipboard, shareTextToMobileApps } from '../utils/shareUtils';
 import { useTheme } from '../hooks/useTheme';
+import { useMobileHistoryNavigation } from '../hooks/useMobileHistoryNavigation';
 import { VerseCard, WhatsAppIcon } from '../components/VerseCard';
 import { SaintOfTheDay } from '../components/SaintOfTheDay';
 import { ChapterContextModal } from '../components/ChapterContextModal';
 import { VerseImageModal } from '../components/VerseImageModal';
 import { SaintImageModal } from '../components/SaintImageModal';
+import { ExitConfirmModal } from '../components/ExitConfirmModal';
 
 const FAVORITES_KEY = 'uma-palavra-de-fe-favorites';
 const HISTORY_KEY = 'uma-palavra-de-fe-history';
@@ -97,6 +99,28 @@ export function Home() {
   const [contextVerse, setContextVerse] = useState<Verse | null>(null);
   const [imageVerse, setImageVerse] = useState<Verse | null>(null);
   const [imageSaint, setImageSaint] = useState<Saint | null>(null);
+
+  const closeAllModals = useCallback(() => {
+    setContextVerse(null);
+    setImageVerse(null);
+    setImageSaint(null);
+  }, []);
+
+  const {
+    showExitPrompt,
+    exitedApp,
+    navigateToTab,
+    pushModalHistory,
+    popModalHistoryIfActive,
+    cancelExit,
+    confirmExit,
+    reopenApp,
+  } = useMobileHistoryNavigation({
+    activeTab,
+    hasOpenModal: Boolean(contextVerse || imageVerse || imageSaint),
+    onSetTab: setActiveTab,
+    onCloseAllModals: closeAllModals,
+  });
 
   useEffect(() => {
     try {
@@ -187,11 +211,33 @@ export function Home() {
   function handleOpenContext(verse: Verse) {
     setContextVerse(verse);
     recordHistory(verse, 'contexto');
+    pushModalHistory('context');
   }
 
   function handleOpenImageStudio(verse: Verse) {
     setImageVerse(verse);
     recordHistory(verse, 'imagem');
+    pushModalHistory('verse-image');
+  }
+
+  function handleOpenSaintImageStudio(saint: Saint) {
+    setImageSaint(saint);
+    pushModalHistory('saint-image');
+  }
+
+  function handleCloseContext() {
+    setContextVerse(null);
+    popModalHistoryIfActive();
+  }
+
+  function handleCloseVerseImage() {
+    setImageVerse(null);
+    popModalHistoryIfActive();
+  }
+
+  function handleCloseSaintImage() {
+    setImageSaint(null);
+    popModalHistoryIfActive();
   }
 
   async function handleCopyDaily() {
@@ -334,7 +380,7 @@ export function Home() {
 
   function handleQuickTheme(themeLabel: string) {
     setSearchInput(themeLabel);
-    setActiveTab('inicio');
+    navigateToTab('inicio');
     runSearch(themeLabel);
   }
 
@@ -359,14 +405,38 @@ export function Home() {
   ];
 
   function switchTab(tab: ActiveTab) {
-    setActiveTab(tab);
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    navigateToTab(tab);
+  }
+
+  if (exitedApp) {
+    return (
+      <main className="min-h-screen w-full flex flex-col items-center justify-center px-6 bg-[#DFE4DC] dark:bg-[#121212] text-[#1E1E1E] dark:text-[#FAFAFA]">
+        <div className="max-w-md w-full rounded-3xl bg-white dark:bg-[#1C1C1C] border border-[#C8CFC5] dark:border-[#2C2C2C] shadow-sm p-8 text-center space-y-5">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#E8F5E9] dark:bg-[#1E2E20] border border-[#4CAF50]/25 flex items-center justify-center">
+            <BookOpen className="w-7 h-7 text-[#2E7D32] dark:text-[#4CAF50]" aria-hidden="true" />
+          </div>
+          <div className="space-y-2">
+            <h1 className="font-serif text-2xl sm:text-3xl font-semibold">Até breve</h1>
+            <p className="text-sm text-[#454A43] dark:text-[#A8A8A4] leading-relaxed">
+              Você encerrou sua leitura no Uma palavra de Fé. Agora você pode fechar esta aba do navegador ou voltar quando desejar.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={reopenApp}
+            className="w-full min-h-[46px] px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#2E7D32] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10] hover:bg-[#256628] dark:hover:bg-[#5EC062] transition-colors focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+          >
+            Reabrir aplicativo
+          </button>
+        </div>
+      </main>
+    );
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F9F9F9] dark:bg-[#121212] text-[#1E1E1E] dark:text-[#FAFAFA] transition-colors duration-200 pb-20 md:pb-0">
+    <div className="min-h-screen flex flex-col bg-[#DFE4DC] dark:bg-[#121212] text-[#1E1E1E] dark:text-[#FAFAFA] transition-colors duration-200 pb-20 md:pb-0">
       {/* Top Bar Contract: exactly 3 zones (Brand — Nav Links — Theme Toggle) */}
-      <header className="sticky top-0 z-30 bg-[#F9F9F9]/92 dark:bg-[#121212]/92 backdrop-blur-md border-b border-[#E6E6E2] dark:border-[#262626]">
+      <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#121212]/92 backdrop-blur-md border-b border-[#C8CFC5] dark:border-[#262626] shadow-xs">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
           <button
             type="button"
@@ -411,7 +481,7 @@ export function Home() {
               type="button"
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? 'Alternar para modo claro' : 'Alternar para modo escuro'}
-              className="min-w-[44px] min-h-[44px] px-3 rounded-xl inline-flex items-center justify-center gap-2 text-xs font-medium bg-white dark:bg-[#1E1E1E] border border-[#E6E6E2] dark:border-[#2E2E2E] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+              className="min-w-[44px] min-h-[44px] px-3 rounded-xl inline-flex items-center justify-center gap-2 text-xs font-medium bg-[#F3F5F1] dark:bg-[#1E1E1E] border border-[#C8CFC5] dark:border-[#2E2E2E] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
             >
               {theme === 'dark' ? (
                 <>
@@ -435,7 +505,7 @@ export function Home() {
             {/* Versículo do Dia — Focal Hero Anchor */}
             <section
               aria-labelledby="versiculo-do-dia-heading"
-              className="rounded-3xl bg-gradient-to-br from-white via-white to-[#F2F7F2] dark:from-[#1B1B1B] dark:via-[#1B1B1B] dark:to-[#162018] border border-[#E0E7E0] dark:border-[#2A332B] p-6 sm:p-10 shadow-xs"
+              className="rounded-3xl bg-gradient-to-br from-white via-white to-[#F4F8F4] dark:from-[#1B1B1B] dark:via-[#1B1B1B] dark:to-[#162018] border border-[#C8CFC5] dark:border-[#2A332B] p-6 sm:p-10 shadow-sm"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[#5C5C58] dark:text-[#A8A8A4]">
@@ -577,7 +647,7 @@ export function Home() {
                   >
                     Encontre uma palavra para o seu momento
                   </h2>
-                  <p className="mt-1 text-sm text-[#5C5C58] dark:text-[#A8A8A4]">
+                  <p className="mt-1 text-sm text-[#454A43] dark:text-[#A8A8A4]">
                     Pesquise qualquer palavra, sentimento, tema ou referência nos 66 livros da Bíblia (31.102 versículos em Português do Brasil).
                   </p>
                 </div>
@@ -589,7 +659,7 @@ export function Home() {
                     Pesquisar versículos por tema, palavra ou referência bíblica
                   </label>
                   <Search
-                    className="w-5 h-5 text-[#7A7A74] dark:text-[#8E8E88] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                    className="w-5 h-5 text-[#666C64] dark:text-[#8E8E88] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
                     aria-hidden="true"
                   />
                   <input
@@ -598,7 +668,7 @@ export function Home() {
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
                     placeholder="Pesquise qualquer tema ou passagem: casamento, luto, depressão, prosperidade, Salmos 121:1…"
-                    className="w-full min-h-[50px] pl-12 pr-11 py-3 rounded-xl bg-white dark:bg-[#1C1C1C] border border-[#DFDFDA] dark:border-[#2E2E2E] text-sm sm:text-[15px] text-[#1E1E1E] dark:text-[#FAFAFA] placeholder:text-[#8A8A84] focus:outline-none focus:border-[#4CAF50] transition-colors"
+                    className="w-full min-h-[50px] pl-12 pr-11 py-3 rounded-xl bg-white dark:bg-[#1C1C1C] border border-[#C4CBC1] dark:border-[#2E2E2E] shadow-xs text-sm sm:text-[15px] text-[#1E1E1E] dark:text-[#FAFAFA] placeholder:text-[#727870] focus:outline-none focus:border-[#4CAF50] transition-colors"
                   />
                   {searchInput && (
                     <button
@@ -631,8 +701,8 @@ export function Home() {
                       onClick={() => handleQuickTheme(topic)}
                       className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50] ${
                         isSelected
-                          ? 'bg-[#2E7D32] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10]'
-                          : 'bg-white dark:bg-[#1C1C1C] text-[#3E3E3A] dark:text-[#D4D4CE] border border-[#E6E6E2] dark:border-[#2C2C2C] hover:border-[#4CAF50]'
+                          ? 'bg-[#2E7D32] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10] shadow-xs'
+                          : 'bg-white dark:bg-[#1C1C1C] text-[#2F332E] dark:text-[#D4D4CE] border border-[#C8CFC5] dark:border-[#2C2C2C] shadow-xs hover:border-[#4CAF50]'
                       }`}
                     >
                       {topic}
@@ -643,7 +713,7 @@ export function Home() {
 
               {/* Results Header */}
               <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs sm:text-sm font-medium text-[#5C5C58] dark:text-[#A8A8A4]">
+                <p className="text-xs sm:text-sm font-medium text-[#454A43] dark:text-[#A8A8A4]">
                   {searchModeLabel}
                   {!lookupLoading && results.length > 0 && (
                     <span className="ml-2 tabular-nums">
@@ -657,7 +727,7 @@ export function Home() {
                   <button
                     type="button"
                     onClick={handleClearSearch}
-                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium text-[#5C5C58] dark:text-[#A8A8A4] hover:text-[#1E1E1E] dark:hover:text-[#FAFAFA] hover:bg-[#F4F4F1] dark:hover:bg-[#242424] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium text-[#454A43] dark:text-[#A8A8A4] hover:text-[#1E1E1E] dark:hover:text-[#FAFAFA] hover:bg-white/70 dark:hover:bg-[#242424] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
                   >
                     <X className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Limpar filtro</span>
@@ -675,7 +745,7 @@ export function Home() {
               )}
 
               {lookupLoading ? (
-                <div className="py-12 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#E6E6E2] dark:border-[#2C2C2C] flex flex-col items-center justify-center gap-3 text-center">
+                <div className="py-12 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#C8CFC5] dark:border-[#2C2C2C] shadow-xs flex flex-col items-center justify-center gap-3 text-center">
                   <Loader2 className="w-7 h-7 text-[#4CAF50] animate-spin" aria-hidden="true" />
                   <p className="text-sm font-medium text-[#1E1E1E] dark:text-[#FAFAFA]">
                     Consultando a Bíblia Livre para “{activeQuery}”…
@@ -696,7 +766,7 @@ export function Home() {
                   ))}
                 </div>
               ) : (
-                <div className="py-12 px-6 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#E6E6E2] dark:border-[#2C2C2C] text-center space-y-4">
+                <div className="py-12 px-6 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#C8CFC5] dark:border-[#2C2C2C] shadow-xs text-center space-y-4">
                   <div className="space-y-1.5 max-w-md mx-auto">
                     <p className="text-sm font-medium text-[#1E1E1E] dark:text-[#FAFAFA]">
                       Nenhum versículo encontrado para “{activeQuery}”.
@@ -738,7 +808,7 @@ export function Home() {
               loading={saintLoading}
               displayDateLabel={saintDateDisplayLabel}
               isToday={isSaintToday}
-              onOpenImageStudio={setImageSaint}
+              onOpenImageStudio={handleOpenSaintImageStudio}
               compact
               onExploreMore={() => switchTab('santo')}
             />
@@ -751,7 +821,7 @@ export function Home() {
               <h1 className="font-serif text-3xl font-semibold text-[#1E1E1E] dark:text-[#FAFAFA]">
                 Santo do Dia
               </h1>
-              <p className="mt-1 text-sm text-[#5C5C58] dark:text-[#A8A8A4]">
+              <p className="mt-1 text-sm text-[#454A43] dark:text-[#A8A8A4]">
                 Calendário litúrgico atualizado para a data exata de hoje ({todayFormatted.toLowerCase()}), com imagem pronta para compartilhar.
               </p>
             </div>
@@ -764,7 +834,7 @@ export function Home() {
               onResetToday={() => setSaintDate(new Date())}
               allSaints={SAINTS_DATA}
               onSelectSaint={handleSelectCuratedSaint}
-              onOpenImageStudio={setImageSaint}
+              onOpenImageStudio={handleOpenSaintImageStudio}
             />
           </div>
         )}
@@ -779,17 +849,17 @@ export function Home() {
                 >
                   Versículos Favoritos
                 </h1>
-                <p className="mt-1 text-sm text-[#5C5C58] dark:text-[#A8A8A4]">
+                <p className="mt-1 text-sm text-[#454A43] dark:text-[#A8A8A4]">
                   Salvos localmente no seu navegador para reler e compartilhar sempre que precisar.
                 </p>
               </div>
-              <span className="text-xs font-medium text-[#5C5C58] dark:text-[#A8A8A4] tabular-nums">
+              <span className="text-xs font-medium text-[#454A43] dark:text-[#A8A8A4] tabular-nums">
                 {favorites.length} {favorites.length === 1 ? 'versículo salvo' : 'versículos salvos'}
               </span>
             </div>
 
             {favorites.length === 0 ? (
-              <div className="py-16 px-6 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#E6E6E2] dark:border-[#2C2C2C] text-center space-y-4">
+              <div className="py-16 px-6 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#C8CFC5] dark:border-[#2C2C2C] shadow-xs text-center space-y-4">
                 <Heart className="w-8 h-8 mx-auto text-[#8A8A84]" aria-hidden="true" />
                 <div>
                   <p className="text-base font-medium text-[#1E1E1E] dark:text-[#FAFAFA]">
@@ -801,7 +871,7 @@ export function Home() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('inicio')}
+                  onClick={() => switchTab('inicio')}
                   className="min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#2E7D32] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10]"
                 >
                   Explorar versículos
@@ -835,7 +905,7 @@ export function Home() {
                 >
                   Histórico Recente
                 </h1>
-                <p className="mt-1 text-sm text-[#5C5C58] dark:text-[#A8A8A4]">
+                <p className="mt-1 text-sm text-[#454A43] dark:text-[#A8A8A4]">
                   Últimos versículos visualizados, copiados, ilustrados ou compartilhados.
                 </p>
               </div>
@@ -844,7 +914,7 @@ export function Home() {
                 <button
                   type="button"
                   onClick={() => setHistory([])}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-medium text-[#5C5C58] dark:text-[#A8A8A4] hover:text-red-600 dark:hover:text-red-400 hover:bg-[#F4F4F1] dark:hover:bg-[#242424] transition-colors"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-medium text-[#454A43] dark:text-[#A8A8A4] hover:text-red-600 dark:hover:text-red-400 hover:bg-white/70 dark:hover:bg-[#242424] transition-colors"
                 >
                   <Trash2 className="w-4 h-4" aria-hidden="true" />
                   <span>Limpar histórico</span>
@@ -853,7 +923,7 @@ export function Home() {
             </div>
 
             {history.length === 0 ? (
-              <div className="py-16 px-6 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#E6E6E2] dark:border-[#2C2C2C] text-center space-y-4">
+              <div className="py-16 px-6 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#C8CFC5] dark:border-[#2C2C2C] shadow-xs text-center space-y-4">
                 <Clock className="w-8 h-8 mx-auto text-[#8A8A84]" aria-hidden="true" />
                 <div>
                   <p className="text-base font-medium text-[#1E1E1E] dark:text-[#FAFAFA]">
@@ -865,7 +935,7 @@ export function Home() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('inicio')}
+                  onClick={() => switchTab('inicio')}
                   className="min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#2E7D32] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10]"
                 >
                   Ir para o início
@@ -890,8 +960,8 @@ export function Home() {
         )}
       </main>
 
-      <footer className="mt-12 border-t border-[#E6E6E2] dark:border-[#262626] py-8 px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#6E6E68] dark:text-[#9A9A94] text-center sm:text-left">
+      <footer className="mt-12 border-t border-[#C4CBC1] dark:border-[#262626] py-8 px-4 sm:px-6">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#454A43] dark:text-[#9A9A94] text-center sm:text-left">
           <p className="font-serif text-sm text-[#1E1E1E] dark:text-[#FAFAFA]">
             Uma palavra de Fé 📖
           </p>
@@ -904,7 +974,7 @@ export function Home() {
       {/* Mobile Bottom Navigation Bar (<= 58px height to stay well under 15% mobile sticky cap with header) */}
       <nav
         aria-label="Navegação móvel"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-white/95 dark:bg-[#161616]/95 backdrop-blur-md border-t border-[#E6E6E2] dark:border-[#262626] grid grid-cols-4"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-white/95 dark:bg-[#161616]/95 backdrop-blur-md border-t border-[#C8CFC5] dark:border-[#262626] grid grid-cols-4"
       >
         <button
           type="button"
@@ -964,9 +1034,10 @@ export function Home() {
       </nav>
 
       {/* Modals */}
-      <ChapterContextModal verse={contextVerse} onClose={() => setContextVerse(null)} />
-      <VerseImageModal verse={imageVerse} onClose={() => setImageVerse(null)} />
-      <SaintImageModal saint={imageSaint} onClose={() => setImageSaint(null)} />
+      <ChapterContextModal verse={contextVerse} onClose={handleCloseContext} />
+      <VerseImageModal verse={imageVerse} onClose={handleCloseVerseImage} />
+      <SaintImageModal saint={imageSaint} onClose={handleCloseSaintImage} />
+      <ExitConfirmModal open={showExitPrompt} onCancel={cancelExit} onConfirm={confirmExit} />
     </div>
   );
 }

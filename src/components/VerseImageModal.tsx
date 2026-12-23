@@ -159,7 +159,7 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl bg-[#F9F9F9] dark:bg-[#181818] border border-[#E6E6E2] dark:border-[#2C2C2C] shadow-2xl overflow-hidden">
+      <div className="w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl bg-[#ECEFE9] dark:bg-[#181818] border border-[#C8CFC5] dark:border-[#2C2C2C] shadow-2xl overflow-hidden">
         <header className="flex items-center justify-between gap-4 px-6 py-4 bg-white dark:bg-[#1E1E1E] border-b border-[#E6E6E2] dark:border-[#2C2C2C]">
           <div className="min-w-0">
             <p className="text-xs font-medium text-[#2E7D32] dark:text-[#66BB6A]">
