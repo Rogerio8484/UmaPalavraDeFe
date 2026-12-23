@@ -26,6 +26,7 @@ import {
   lookupBibleReference,
   searchCuratedVerses,
   searchInternetBible,
+  searchSaintByNameApi,
 } from '../api/verses';
 import {
   buildWhatsAppShareUrl,
@@ -78,6 +79,9 @@ export function Home() {
   const [saintLoading, setSaintLoading] = useState<boolean>(
     () => !findExactSaintForDate(new Date(), SAINTS_DATA),
   );
+  const [saintSearchLoading, setSaintSearchLoading] = useState(false);
+  const [saintSearchError, setSaintSearchError] = useState<string | null>(null);
+  const skipNextSaintFetchRef = useRef(false);
 
   // Search & Verses (curated + full 31,102-verse public-domain internet Bible)
   const [searchInput, setSearchInput] = useState('');
@@ -139,6 +143,11 @@ export function Home() {
   }, [history]);
 
   useEffect(() => {
+    if (skipNextSaintFetchRef.current) {
+      skipNextSaintFetchRef.current = false;
+      return;
+    }
+
     let cancelled = false;
     const exactLocal = findExactSaintForDate(saintDate, SAINTS_DATA);
     if (exactLocal) {
@@ -178,6 +187,7 @@ export function Home() {
   }, [saintDate]);
 
   function handleShiftSaintDate(deltaDays: number) {
+    setSaintSearchError(null);
     setSaintDate((prev) => {
       const next = new Date(prev);
       next.setDate(next.getDate() + deltaDays);
@@ -185,14 +195,52 @@ export function Home() {
     });
   }
 
+  function handleSelectSaintDate(date: Date) {
+    setSaintSearchError(null);
+    setSaintDate(new Date(date.getFullYear(), date.getMonth(), date.getDate()));
+  }
+
+  function handleResetSaintToday() {
+    setSaintSearchError(null);
+    setSaintDate(new Date());
+  }
+
   function handleSelectCuratedSaint(saint: Saint) {
+    setSaintSearchError(null);
     const [mm, dd] = saint.feastMonthDay.split('-').map(Number);
     if (mm && dd) {
       const target = new Date();
       target.setMonth(mm - 1, dd);
+      skipNextSaintFetchRef.current = true;
       setSaintDate(target);
     }
     setSelectedSaint(saint);
+  }
+
+  async function handleSearchSaint(query: string) {
+    const cleaned = query.trim();
+    if (!cleaned) return;
+    setSaintSearchLoading(true);
+    setSaintSearchError(null);
+    try {
+      const found = await searchSaintByNameApi(cleaned);
+      setSelectedSaint(found);
+      const [mm, dd] = found.feastMonthDay.split('-').map(Number);
+      if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+        const target = new Date();
+        target.setMonth(mm - 1, dd);
+        skipNextSaintFetchRef.current = true;
+        setSaintDate(target);
+      }
+    } catch (err) {
+      setSaintSearchError(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível localizar esse santo no momento. Tente outro nome.',
+      );
+    } finally {
+      setSaintSearchLoading(false);
+    }
   }
 
   const todayFormatted = useMemo(() => {
@@ -410,8 +458,8 @@ export function Home() {
 
   if (exitedApp) {
     return (
-      <main className="min-h-screen w-full flex flex-col items-center justify-center px-6 bg-[#DFE4DC] dark:bg-[#121212] text-[#1E1E1E] dark:text-[#FAFAFA]">
-        <div className="max-w-md w-full rounded-3xl bg-white dark:bg-[#1C1C1C] border border-[#C8CFC5] dark:border-[#2C2C2C] shadow-sm p-8 text-center space-y-5">
+      <main className="min-h-screen w-full flex flex-col items-center justify-center px-6 bg-[#90C492] dark:bg-[#121212] text-[#1E1E1E] dark:text-[#FAFAFA]">
+        <div className="max-w-md w-full rounded-3xl bg-white dark:bg-[#1C1C1C] border border-[#6FA572]/45 dark:border-[#2C2C2C] shadow-lg p-8 text-center space-y-5">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-[#E8F5E9] dark:bg-[#1E2E20] border border-[#4CAF50]/25 flex items-center justify-center">
             <BookOpen className="w-7 h-7 text-[#2E7D32] dark:text-[#4CAF50]" aria-hidden="true" />
           </div>
@@ -434,9 +482,9 @@ export function Home() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#DFE4DC] dark:bg-[#121212] text-[#1E1E1E] dark:text-[#FAFAFA] transition-colors duration-200 pb-20 md:pb-0">
+    <div className="min-h-screen flex flex-col bg-[#90C492] dark:bg-[#121212] text-[#1E1E1E] dark:text-[#FAFAFA] transition-colors duration-200 pb-20 md:pb-0">
       {/* Top Bar Contract: exactly 3 zones (Brand — Nav Links — Theme Toggle) */}
-      <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#121212]/92 backdrop-blur-md border-b border-[#C8CFC5] dark:border-[#262626] shadow-xs">
+      <header className="sticky top-0 z-30 bg-white/96 dark:bg-[#121212]/92 backdrop-blur-md border-b border-[#6FA572]/45 dark:border-[#262626] shadow-sm">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
           <button
             type="button"
@@ -505,7 +553,7 @@ export function Home() {
             {/* Versículo do Dia — Focal Hero Anchor */}
             <section
               aria-labelledby="versiculo-do-dia-heading"
-              className="rounded-3xl bg-gradient-to-br from-white via-white to-[#F4F8F4] dark:from-[#1B1B1B] dark:via-[#1B1B1B] dark:to-[#162018] border border-[#C8CFC5] dark:border-[#2A332B] p-6 sm:p-10 shadow-sm"
+              className="rounded-3xl bg-gradient-to-br from-white via-white to-[#F6FAF6] dark:from-[#1B1B1B] dark:via-[#1B1B1B] dark:to-[#162018] border border-[#6FA572]/40 dark:border-[#2A332B] p-6 sm:p-10 shadow-md"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[#5C5C58] dark:text-[#A8A8A4]">
@@ -643,11 +691,11 @@ export function Home() {
                 <div>
                   <h2
                     id="pesquisa-versiculos-heading"
-                    className="font-serif text-2xl sm:text-3xl font-semibold text-[#1E1E1E] dark:text-[#FAFAFA]"
+                    className="font-serif text-2xl sm:text-3xl font-semibold text-[#142917] dark:text-[#FAFAFA]"
                   >
                     Encontre uma palavra para o seu momento
                   </h2>
-                  <p className="mt-1 text-sm text-[#454A43] dark:text-[#A8A8A4]">
+                  <p className="mt-1 text-sm text-[#1F3B22] dark:text-[#A8A8A4]">
                     Pesquise qualquer palavra, sentimento, tema ou referência nos 66 livros da Bíblia (31.102 versículos em Português do Brasil).
                   </p>
                 </div>
@@ -659,7 +707,7 @@ export function Home() {
                     Pesquisar versículos por tema, palavra ou referência bíblica
                   </label>
                   <Search
-                    className="w-5 h-5 text-[#666C64] dark:text-[#8E8E88] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                    className="w-5 h-5 text-[#5D665E] dark:text-[#8E8E88] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
                     aria-hidden="true"
                   />
                   <input
@@ -668,7 +716,7 @@ export function Home() {
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
                     placeholder="Pesquise qualquer tema ou passagem: casamento, luto, depressão, prosperidade, Salmos 121:1…"
-                    className="w-full min-h-[50px] pl-12 pr-11 py-3 rounded-xl bg-white dark:bg-[#1C1C1C] border border-[#C4CBC1] dark:border-[#2E2E2E] shadow-xs text-sm sm:text-[15px] text-[#1E1E1E] dark:text-[#FAFAFA] placeholder:text-[#727870] focus:outline-none focus:border-[#4CAF50] transition-colors"
+                    className="w-full min-h-[50px] pl-12 pr-11 py-3 rounded-xl bg-white dark:bg-[#1C1C1C] border border-[#6FA572]/50 dark:border-[#2E2E2E] shadow-sm text-sm sm:text-[15px] text-[#1E1E1E] dark:text-[#FAFAFA] placeholder:text-[#6E756F] focus:outline-none focus:border-[#1E5E24] dark:focus:border-[#4CAF50] transition-colors"
                   />
                   {searchInput && (
                     <button
@@ -684,7 +732,7 @@ export function Home() {
 
                 <button
                   type="submit"
-                  className="min-h-[50px] px-6 py-3 rounded-xl text-sm font-semibold bg-[#2E7D32] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10] hover:bg-[#256628] dark:hover:bg-[#5EC062] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+                  className="min-h-[50px] px-6 py-3 rounded-xl text-sm font-semibold bg-[#1E5E24] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10] hover:bg-[#174A1C] dark:hover:bg-[#5EC062] shadow-sm transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#1E5E24] dark:focus-visible:outline-[#4CAF50]"
                 >
                   Pesquisar
                 </button>
@@ -699,10 +747,10 @@ export function Home() {
                       key={topic}
                       type="button"
                       onClick={() => handleQuickTheme(topic)}
-                      className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50] ${
+                      className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#1E5E24] ${
                         isSelected
-                          ? 'bg-[#2E7D32] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10] shadow-xs'
-                          : 'bg-white dark:bg-[#1C1C1C] text-[#2F332E] dark:text-[#D4D4CE] border border-[#C8CFC5] dark:border-[#2C2C2C] shadow-xs hover:border-[#4CAF50]'
+                          ? 'bg-[#1E5E24] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10] font-semibold shadow-sm'
+                          : 'bg-white dark:bg-[#1C1C1C] text-[#142917] dark:text-[#D4D4CE] border border-[#6FA572]/45 dark:border-[#2C2C2C] shadow-xs hover:border-[#1E5E24] dark:hover:border-[#4CAF50]'
                       }`}
                     >
                       {topic}
@@ -713,7 +761,7 @@ export function Home() {
 
               {/* Results Header */}
               <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs sm:text-sm font-medium text-[#454A43] dark:text-[#A8A8A4]">
+                <p className="text-xs sm:text-sm font-medium text-[#142917] dark:text-[#A8A8A4]">
                   {searchModeLabel}
                   {!lookupLoading && results.length > 0 && (
                     <span className="ml-2 tabular-nums">
@@ -727,7 +775,7 @@ export function Home() {
                   <button
                     type="button"
                     onClick={handleClearSearch}
-                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium text-[#454A43] dark:text-[#A8A8A4] hover:text-[#1E1E1E] dark:hover:text-[#FAFAFA] hover:bg-white/70 dark:hover:bg-[#242424] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium text-[#142917] dark:text-[#A8A8A4] hover:bg-white/45 dark:hover:bg-[#242424] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#1E5E24]"
                   >
                     <X className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Limpar filtro</span>
@@ -738,14 +786,14 @@ export function Home() {
               {lookupError && (
                 <div
                   role="alert"
-                  className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs sm:text-sm text-amber-800 dark:text-amber-200"
+                  className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs sm:text-sm text-amber-800 dark:text-amber-200 shadow-sm"
                 >
                   {lookupError}
                 </div>
               )}
 
               {lookupLoading ? (
-                <div className="py-12 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#C8CFC5] dark:border-[#2C2C2C] shadow-xs flex flex-col items-center justify-center gap-3 text-center">
+                <div className="py-12 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#6FA572]/45 dark:border-[#2C2C2C] shadow-md flex flex-col items-center justify-center gap-3 text-center">
                   <Loader2 className="w-7 h-7 text-[#4CAF50] animate-spin" aria-hidden="true" />
                   <p className="text-sm font-medium text-[#1E1E1E] dark:text-[#FAFAFA]">
                     Consultando a Bíblia Livre para “{activeQuery}”…
@@ -766,7 +814,7 @@ export function Home() {
                   ))}
                 </div>
               ) : (
-                <div className="py-12 px-6 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#C8CFC5] dark:border-[#2C2C2C] shadow-xs text-center space-y-4">
+                <div className="py-12 px-6 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#6FA572]/45 dark:border-[#2C2C2C] shadow-md text-center space-y-4">
                   <div className="space-y-1.5 max-w-md mx-auto">
                     <p className="text-sm font-medium text-[#1E1E1E] dark:text-[#FAFAFA]">
                       Nenhum versículo encontrado para “{activeQuery}”.
@@ -805,6 +853,7 @@ export function Home() {
             {/* Santo do Dia Spotlight on Home */}
             <SaintOfTheDay
               saint={selectedSaint}
+              selectedDate={saintDate}
               loading={saintLoading}
               displayDateLabel={saintDateDisplayLabel}
               isToday={isSaintToday}
@@ -818,20 +867,25 @@ export function Home() {
         {activeTab === 'santo' && (
           <div className="space-y-6 animate-fade-in">
             <div>
-              <h1 className="font-serif text-3xl font-semibold text-[#1E1E1E] dark:text-[#FAFAFA]">
+              <h1 className="font-serif text-3xl font-semibold text-[#142917] dark:text-[#FAFAFA]">
                 Santo do Dia
               </h1>
-              <p className="mt-1 text-sm text-[#454A43] dark:text-[#A8A8A4]">
-                Calendário litúrgico atualizado para a data exata de hoje ({todayFormatted.toLowerCase()}), com imagem pronta para compartilhar.
+              <p className="mt-1 text-sm text-[#1F3B22] dark:text-[#A8A8A4]">
+                História, oração e calendário litúrgico atualizado ({todayFormatted.toLowerCase()}), com imagem livre de direitos autorais pronta para compartilhar.
               </p>
             </div>
             <SaintOfTheDay
               saint={selectedSaint}
+              selectedDate={saintDate}
               loading={saintLoading}
               displayDateLabel={saintDateDisplayLabel}
               isToday={isSaintToday}
               onShiftDate={handleShiftSaintDate}
-              onResetToday={() => setSaintDate(new Date())}
+              onSelectDate={handleSelectSaintDate}
+              onResetToday={handleResetSaintToday}
+              onSearchSaint={handleSearchSaint}
+              searchLoading={saintSearchLoading}
+              searchError={saintSearchError}
               allSaints={SAINTS_DATA}
               onSelectSaint={handleSelectCuratedSaint}
               onOpenImageStudio={handleOpenSaintImageStudio}
@@ -845,21 +899,21 @@ export function Home() {
               <div>
                 <h1
                   id="favoritos-heading"
-                  className="font-serif text-3xl font-semibold text-[#1E1E1E] dark:text-[#FAFAFA]"
+                  className="font-serif text-3xl font-semibold text-[#142917] dark:text-[#FAFAFA]"
                 >
                   Versículos Favoritos
                 </h1>
-                <p className="mt-1 text-sm text-[#454A43] dark:text-[#A8A8A4]">
+                <p className="mt-1 text-sm text-[#1F3B22] dark:text-[#A8A8A4]">
                   Salvos localmente no seu navegador para reler e compartilhar sempre que precisar.
                 </p>
               </div>
-              <span className="text-xs font-medium text-[#454A43] dark:text-[#A8A8A4] tabular-nums">
+              <span className="text-xs font-medium text-[#142917] dark:text-[#A8A8A4] tabular-nums">
                 {favorites.length} {favorites.length === 1 ? 'versículo salvo' : 'versículos salvos'}
               </span>
             </div>
 
             {favorites.length === 0 ? (
-              <div className="py-16 px-6 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#C8CFC5] dark:border-[#2C2C2C] shadow-xs text-center space-y-4">
+              <div className="py-16 px-6 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#6FA572]/45 dark:border-[#2C2C2C] shadow-md text-center space-y-4">
                 <Heart className="w-8 h-8 mx-auto text-[#8A8A84]" aria-hidden="true" />
                 <div>
                   <p className="text-base font-medium text-[#1E1E1E] dark:text-[#FAFAFA]">
@@ -901,11 +955,11 @@ export function Home() {
               <div>
                 <h1
                   id="historico-heading"
-                  className="font-serif text-3xl font-semibold text-[#1E1E1E] dark:text-[#FAFAFA]"
+                  className="font-serif text-3xl font-semibold text-[#142917] dark:text-[#FAFAFA]"
                 >
                   Histórico Recente
                 </h1>
-                <p className="mt-1 text-sm text-[#454A43] dark:text-[#A8A8A4]">
+                <p className="mt-1 text-sm text-[#1F3B22] dark:text-[#A8A8A4]">
                   Últimos versículos visualizados, copiados, ilustrados ou compartilhados.
                 </p>
               </div>
@@ -914,7 +968,7 @@ export function Home() {
                 <button
                   type="button"
                   onClick={() => setHistory([])}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-medium text-[#454A43] dark:text-[#A8A8A4] hover:text-red-600 dark:hover:text-red-400 hover:bg-white/70 dark:hover:bg-[#242424] transition-colors"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-medium text-[#142917] dark:text-[#A8A8A4] hover:text-red-800 dark:hover:text-red-400 hover:bg-white/45 dark:hover:bg-[#242424] transition-colors"
                 >
                   <Trash2 className="w-4 h-4" aria-hidden="true" />
                   <span>Limpar histórico</span>
@@ -923,7 +977,7 @@ export function Home() {
             </div>
 
             {history.length === 0 ? (
-              <div className="py-16 px-6 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#C8CFC5] dark:border-[#2C2C2C] shadow-xs text-center space-y-4">
+              <div className="py-16 px-6 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#6FA572]/45 dark:border-[#2C2C2C] shadow-md text-center space-y-4">
                 <Clock className="w-8 h-8 mx-auto text-[#8A8A84]" aria-hidden="true" />
                 <div>
                   <p className="text-base font-medium text-[#1E1E1E] dark:text-[#FAFAFA]">
@@ -960,9 +1014,9 @@ export function Home() {
         )}
       </main>
 
-      <footer className="mt-12 border-t border-[#C4CBC1] dark:border-[#262626] py-8 px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#454A43] dark:text-[#9A9A94] text-center sm:text-left">
-          <p className="font-serif text-sm text-[#1E1E1E] dark:text-[#FAFAFA]">
+      <footer className="mt-12 border-t border-[#142917]/15 dark:border-[#262626] py-8 px-4 sm:px-6">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#1F3B22] dark:text-[#9A9A94] text-center sm:text-left">
+          <p className="font-serif text-sm text-[#142917] dark:text-[#FAFAFA]">
             Uma palavra de Fé 📖
           </p>
           <p>
@@ -974,7 +1028,7 @@ export function Home() {
       {/* Mobile Bottom Navigation Bar (<= 58px height to stay well under 15% mobile sticky cap with header) */}
       <nav
         aria-label="Navegação móvel"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-white/95 dark:bg-[#161616]/95 backdrop-blur-md border-t border-[#C8CFC5] dark:border-[#262626] grid grid-cols-4"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-white/96 dark:bg-[#161616]/95 backdrop-blur-md border-t border-[#6FA572]/45 dark:border-[#262626] shadow-md grid grid-cols-4"
       >
         <button
           type="button"

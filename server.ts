@@ -1033,19 +1033,181 @@ interface LiveSaintPayload {
   patronage: string;
   biography: string;
   quote: string;
+  prayer: string;
+  invocation: string;
+  otherSaints?: string[];
   imageUrl: string;
   imageLicense: string;
   sourceNote: string;
 }
 
-// Curated authentic quotes & exact details for well-known calendar feast days
+// Curated authentic Brazilian liturgical calendar entries (original commercial-free devotional texts)
 const CURATED_CALENDAR_SAINTS: Record<string, Partial<LiveSaintPayload>> = {
+  '03-19': {
+    name: 'São José',
+    title: 'Esposo da Virgem Maria e Pai Adotivo de Jesus',
+    lifespan: 'Século I',
+    patronage: 'Famílias, trabalhadores e Igreja Universal',
+    biography:
+      'Homem justo e silencioso de Nazaré, São José acolheu com coragem e obediência o plano de Deus, protegendo Maria e o Menino Jesus com trabalho honesto e fé firme. Seu exemplo ensina a grandeza da fidelidade silenciosa no cuidado cotidiano com a família.',
+    quote: 'A obediência serena e o trabalho fiel constroem o lar onde Deus habita em paz.',
+    prayer:
+      'Glorioso São José, protetor das famílias e dos trabalhadores, guardai nosso lar, abençoai o fruto do nosso trabalho e ensinai-nos a confiar sempre em Deus.',
+    invocation: 'São José, rogai por nós!',
+    imageUrl: '/src/assets/images/bible_scene_shepherd_valley_1797891548084.jpg',
+    imageLicense: 'Acervo Próprio · Uso Comercial Livre (CC0)',
+  },
+  '05-22': {
+    name: 'Santa Rita de Cássia',
+    title: 'Religiosa Agostiniana',
+    lifespan: '1381 – 1457',
+    patronage: 'Causas impossíveis, reconciliação e famílias',
+    biography:
+      'Esposa, mãe e posteriormente religiosa agostiniana na Itália, Santa Rita viveu o perdão radical em meio a dores familiares profundas. Tornou-se símbolo de perseverança serena na fé quando os caminhos parecem fechados.',
+    quote: 'Com paciência, perdão e oração perseverante, nenhum espinho pode sufocar a graça de Deus.',
+    prayer:
+      'Ó Deus de esperança, pelo exemplo de perdão e perseverança de Santa Rita de Cássia, fortalecemos nossa fé nas horas difíceis e confiamos a vós as causas que parecem impossíveis.',
+    invocation: 'Santa Rita de Cássia, rogai por nós!',
+  },
+  '06-13': {
+    name: 'Santo Antônio de Pádua',
+    title: 'Presbítero Franciscano e Doutor da Igreja',
+    lifespan: '1195 – 1231',
+    patronage: 'Pobres, famílias, causas perdidas e pregadores',
+    biography:
+      'Nascido em Lisboa e consagrado em Pádua, Santo Antônio destacou-se pelo profundo conhecimento das Escrituras, pela pregação vibrante e pelo cuidado incansável com os famintos e injustiçados. Unia a palavra firme ao pão repartido com os mais pobres.',
+    quote: 'As ações falam mais alto que as palavras; que as tuas obras proclamem a fé que trazes no coração.',
+    prayer:
+      'Senhor, que fizestes de Santo Antônio um sinal vivo da vossa Palavra e da caridade aos pobres, dai-nos coerência entre a fé que professamos e o amor que praticamos.',
+    invocation: 'Santo Antônio, rogai por nós!',
+  },
+  '07-11': {
+    name: 'São Bento de Núrsia',
+    title: 'Abade e Padroeiro da Europa',
+    lifespan: '480 – 547',
+    patronage: 'Proteção espiritual, estudantes e vida de oração',
+    biography:
+      'Fundador do monaquismo ocidental em Monte Cassino, São Bento sintetizou uma espiritualidade equilibrada no lema "Ora et Labora" (Reza e Trabalha). Sua Regra moldou séculos de hospitalidade, disciplina serena e confiança na proteção da Cruz de Cristo.',
+    quote: 'Nada antepor ao amor de Cristo: na oração e no trabalho diário encontramos a verdadeira paz.',
+    prayer:
+      'A Cruz Sagrada seja a minha luz. Senhor, pela intercessão de São Bento, protegei nossa caminhada, nossa mente e nossa casa contra todo o mal.',
+    invocation: 'São Bento, rogai por nós!',
+  },
+  '08-28': {
+    name: 'Santo Agostinho de Hipona',
+    title: 'Bispo e Doutor da Igreja',
+    lifespan: '354 – 430',
+    patronage: 'Teólogos, buscadores da verdade e estudantes',
+    quote: 'Fizeste-nos para Ti, Senhor, e o nosso coração permanece inquieto enquanto não repousa em Ti.',
+    prayer:
+      'Senhor, que trouxestes Santo Agostinho das dúvidas à luz da vossa graça, acalmai nossas inquietações e fazei nosso coração descansar em vós.',
+    invocation: 'Santo Agostinho, rogai por nós!',
+  },
+  '09-23': {
+    name: 'São Pio de Pietrelcina',
+    title: 'Presbítero Capuchinho',
+    lifespan: '1887 – 1968',
+    patronage: 'Voluntários, enfermos e alívio da ansiedade',
+    quote: 'Reze, espere e não se preocupe. A preocupação é inútil; Deus é misericordioso e ouvirá a sua oração.',
+    prayer:
+      'Pai misericordioso, que concedestes a São Pio de Pietrelcina um amor ardente pelos enfermos e aflitos, afastai de nós a ansiedade e renovai nossa paz na oração.',
+    invocation: 'São Pio de Pietrelcina, rogai por nós!',
+  },
+  '10-01': {
+    name: 'Santa Teresinha do Menino Jesus',
+    title: 'Virgem e Doutora da Igreja',
+    lifespan: '1873 – 1897',
+    patronage: 'Missões e confiança filial',
+    quote: 'A santidade não consiste em grandes feitos, mas em fazer as pequenas coisas com um amor imenso.',
+    prayer:
+      'Jesus, ensinai-nos a Pequena Via de Santa Teresinha, para que cada gesto simples do nosso dia seja oferecido com confiança e amor sincero.',
+    invocation: 'Santa Teresinha do Menino Jesus, rogai por nós!',
+    imageUrl: '/src/assets/images/saint_teresinha_1797891546636.jpg',
+    imageLicense: 'Acervo Próprio · Uso Comercial Livre (CC0)',
+  },
+  '10-04': {
+    name: 'São Francisco de Assis',
+    title: 'Diácono e Fundador da Ordem Franciscana',
+    lifespan: '1181 – 1226',
+    patronage: 'Ecologia, animais e paz',
+    quote: 'Comece fazendo o que é necessário, depois o que é possível, e de repente você estará fazendo o impossível.',
+    prayer:
+      'Senhor, fazei-me instrumento de vossa paz: onde houver ódio, que eu leve o amor; onde houver desespero, que eu leve a esperança.',
+    invocation: 'São Francisco de Assis, rogai por nós!',
+    imageUrl: '/src/assets/images/saint_francisco_assis_1797891546173.jpg',
+    imageLicense: 'Acervo Próprio · Uso Comercial Livre (CC0)',
+  },
+  '10-12': {
+    name: 'Nossa Senhora da Conceição Aparecida',
+    title: 'Padroeira do Brasil',
+    lifespan: 'Devoção desde 1717',
+    patronage: 'Brasil, famílias e pescadores',
+    biography:
+      'Em outubro de 1717, pescadores encontraram nas águas do rio Paraíba do Sul a pequena imagem de Nossa Senhora da Conceição, acompanhada por uma pesca abundante. Desde então, Aparecida tornou-se casa de oração, esperança e consolo para milhões de brasileiros que confiam suas famílias à intercessão materna de Maria.',
+    quote: 'Fazei tudo o que Ele vos disser: na escuta fiel a Jesus nasce o milagre cotidiano da paz.',
+    prayer:
+      'Ó Mãe Aparecida, abençoai nossos lares, amparai os que sofrem e conduzi-nos cada dia mais perto do coração de vosso Filho Jesus.',
+    invocation: 'Nossa Senhora Aparecida, rogai por nós!',
+    imageUrl: '/src/assets/images/bible_scene_sea_galilee_1797891547579.jpg',
+    imageLicense: 'Acervo Próprio · Uso Comercial Livre (CC0)',
+  },
+  '10-28': {
+    name: 'São Judas Tadeu',
+    title: 'Apóstolo de Jesus Cristo',
+    lifespan: 'Século I',
+    patronage: 'Causas difíceis e esperança nas tribulações',
+    biography:
+      'Um dos doze apóstolos escolhidos por Jesus e autor de uma carta do Novo Testamento que exorta à firmeza na fé e à misericórdia. É venerado em todo o Brasil como intercessor dos que atravessam angústias e precisam renovar a coragem.',
+    quote: 'Permanecei firmes no amor de Deus, esperando na misericórdia de Nosso Senhor Jesus Cristo.',
+    prayer:
+      'Senhor, pela intercessão do apóstolo São Judas Tadeu, socorrei-nos nas aflições, fortalecei nossa esperança e guiai nossos passos na fidelidade ao Evangelho.',
+    invocation: 'São Judas Tadeu, rogai por nós!',
+  },
+  '12-08': {
+    name: 'Nossa Senhora da Imaculada Conceição',
+    title: 'Solenidade da Imaculada Conceição da Virgem Maria',
+    lifespan: 'Solenidade Litúrgica',
+    patronage: 'Famílias, pureza de coração e vocações',
+    biography:
+      'A solenidade da Imaculada Conceição celebra a graça singular concedida por Deus a Maria desde o primeiro instante de sua existência, preparando-a para acolher o Filho de Deus com um "sim" generoso e confiante.',
+    quote: 'Eis aqui a serva do Senhor; faça-se em mim segundo a tua palavra.',
+    prayer:
+      'Ó Maria concebida sem pecado, ensinai-nos a responder com confiança e humildade aos chamados de Deus em cada dia da nossa vida.',
+    invocation: 'Nossa Senhora da Imaculada Conceição, rogai por nós!',
+  },
+  '12-12': {
+    name: 'Nossa Senhora de Guadalupe',
+    title: 'Padroeira da América Latina',
+    lifespan: 'Aparições de 1531',
+    patronage: 'América Latina, povos indígenas e proteção materna',
+    biography:
+      'Em dezembro de 1531, no monte Tepeyac, no México, a Virgem Maria apareceu a São João Diego levando uma mensagem de ternura, dignidade e proteção aos humildes, deixando sua imagem impressa na tilma como sinal perene de esperança.',
+    quote: 'Não estou eu aqui, que sou tua Mãe? Não temas nenhuma aflição, pois estás sob a minha proteção.',
+    prayer:
+      'Virgem de Guadalupe, Mãe próxima dos pequenos e aflitos, envolvei nossa família com o vosso manto de paz e conduzi-nos sempre a Jesus.',
+    invocation: 'Nossa Senhora de Guadalupe, rogai por nós!',
+  },
+  '12-13': {
+    name: 'Santa Luzia',
+    title: 'Virgem e Mártir de Siracusa',
+    lifespan: '283 – 304',
+    patronage: 'Visão, olhos, luz espiritual e enfermos',
+    biography:
+      'Jovem cristã de Siracusa, na Sicília, Santa Luzia consagrou sua vida a Cristo e distribuiu seus bens aos necessitados. Durante a perseguição de Diocleciano, permaneceu inabalável na fé, tornando-se símbolo luminoso de coragem, pureza e clareza de olhar espiritual.',
+    quote: 'Quem vive na luz de Cristo não teme as trevas, pois o Espírito Santo guarda o coração fiel.',
+    prayer:
+      'Senhor, pela intercessão de Santa Luzia, conservai a saúde de nossos olhos e concedei-nos discernimento para enxergar sempre o caminho da vossa vontade.',
+    invocation: 'Santa Luzia, rogai por nós!',
+  },
   '12-21': {
     name: 'São Pedro Canísio',
     title: 'Presbítero e Doutor da Igreja',
     lifespan: '1521 – 1597',
     patronage: 'Catequistas, educadores e imprensa cristã',
     quote: 'Se tendes muito o que fazer, com a ajuda de Deus encontrareis tempo para tudo aquilo que o amor vos pede.',
+    prayer:
+      'Ó Deus de sabedoria, que suscitastes São Pedro Canísio para anunciar com clareza a beleza da fé, iluminai nossa mente e inflamai nosso coração no amor às Sagradas Escrituras.',
+    invocation: 'São Pedro Canísio, rogai por nós!',
     imageUrl: '/src/assets/images/saint_pedro_canisio_1797891546376.jpg',
     imageLicense: 'Acervo Próprio · Uso Comercial Livre (CC0)',
   },
@@ -1057,52 +1219,64 @@ const CURATED_CALENDAR_SAINTS: Record<string, Partial<LiveSaintPayload>> = {
     quote: 'Tudo posso naquele que me fortalece: o amor não conhece fronteiras nem mares intransponíveis.',
     biography:
       'Religiosa italiana naturalizada norte-americana, Santa Francisca Xavier Cabrini (Madre Cabrini) dedicou sua vida ao acolhimento de migrantes, órfãos e enfermos. Fundou dezenas de escolas, hospitais e lares de caridade em vários continentes, tornando-se exemplo luminoso de coragem missionária e serviço aos mais vulneráveis.',
+    prayer:
+      'Pai de misericórdia, pelo testemunho de Santa Francisca Xavier Cabrini, fortalecei nossa confiança na Providência e tornai nossas mãos instrumento de acolhida aos irmãos.',
+    invocation: 'Santa Francisca Xavier Cabrini, rogai por nós!',
   },
   '12-23': {
-    name: 'São João de Kenty',
+    name: 'São João Câncio',
     title: 'Presbítero e Professor Universitário',
     lifespan: '1390 – 1473',
     patronage: 'Estudantes, professores e obras de misericórdia',
+    biography:
+      'Sacerdote polonês e professor da Universidade de Cracóvia, São João Câncio (também conhecido como São João de Kenty) uniu brilhantismo acadêmico a uma caridade silenciosa e extraordinária. Repartia regularmente seus alimentos e roupas com os pobres, ensinava com paciência evangélica e deixou o exemplo de quem defende a verdade sempre com mansidão e amor.',
     quote: 'Combate todas as falsas opiniões, mas que as tuas armas sejam sempre a paciência, a doçura e o amor.',
-  },
-  '10-04': {
-    name: 'São Francisco de Assis',
-    title: 'Diácono e Fundador da Ordem Franciscana',
-    lifespan: '1181 – 1226',
-    patronage: 'Ecologia, animais e paz',
-    quote: 'Comece fazendo o que é necessário, depois o que é possível, e de repente você estará fazendo o impossível.',
-    imageUrl: '/src/assets/images/saint_francisco_assis_1797891546173.jpg',
+    prayer:
+      'Senhor Deus, que adornastes São João Câncio com sabedoria e caridade sem medida, concedei-nos um coração generoso para servir aos que sofrem e testemunhar a verdade com mansidão.',
+    invocation: 'São João Câncio, rogai por nós!',
+    otherSaints: [
+      'Santos Teódulo, Saturnino, Euporo e companheiros mártires de Creta',
+      'São Sérvulo de Roma',
+      'São Thorlac da Islândia',
+    ],
+    imageUrl: '/src/assets/images/bible_scene_olive_light_1797891549030.jpg',
     imageLicense: 'Acervo Próprio · Uso Comercial Livre (CC0)',
   },
-  '10-01': {
-    name: 'Santa Teresinha do Menino Jesus',
-    title: 'Virgem e Doutora da Igreja',
-    lifespan: '1873 – 1897',
-    patronage: 'Missões e confiança filial',
-    quote: 'A santidade não consiste em grandes feitos, mas em fazer as pequenas coisas com um amor imenso.',
-    imageUrl: '/src/assets/images/saint_teresinha_1797891546636.jpg',
-    imageLicense: 'Acervo Próprio · Uso Comercial Livre (CC0)',
+  '12-25': {
+    name: 'Natal de Nosso Senhor Jesus Cristo',
+    title: 'Solenidade do Nascimento do Salvador',
+    lifespan: 'Solenidade Cristã',
+    patronage: 'Paz no mundo, famílias e reconciliação',
+    biography:
+      'Na noite santa de Belém, a Palavra eterna se fez carne e habitou entre nós na humildade de uma manjedoura. O Natal renova em cada coração a certeza de que Deus caminha conosco e traz luz às noites mais escuras.',
+    quote: 'Hoje, na cidade de Davi, vos nasceu o Salvador, que é Cristo, o Senhor.',
+    prayer:
+      'Menino Jesus, nascido na simplicidade de Belém, entrai em nossa casa, curai as feridas do coração e derramai a vossa paz sobre toda a nossa família.',
+    invocation: 'Glória a Deus nas alturas e paz na terra!',
   },
-  '08-28': {
-    name: 'Santo Agostinho de Hipona',
-    title: 'Bispo e Doutor da Igreja',
-    lifespan: '354 – 430',
-    patronage: 'Teólogos, buscadores da verdade e estudantes',
-    quote: 'Fizeste-nos para Ti, Senhor, e o nosso coração permanece inquieto enquanto não repousa em Ti.',
+  '12-26': {
+    name: 'Santo Estêvão',
+    title: 'Diácono e Primeiro Mártir da Igreja',
+    lifespan: 'Século I',
+    patronage: 'Diáconos, perdão aos inimigos e serviço aos pobres',
+    biography:
+      'Cheio de graça e sabedoria, Santo Estêvão foi um dos sete primeiros diáconos escolhidos pelos apóstolos para cuidar das viúvas e dos pobres em Jerusalém. Deu testemunho supremo de amor ao perdoar seus perseguidores no momento do martírio.',
+    quote: 'Senhor, não lhes imputes este pecado: o perdão revela a presença viva de Cristo em nós.',
+    prayer:
+      'Senhor, que destes a Santo Estêvão a coragem de perdoar e servir com alegria, ensinai-nos a vencer o mal com o bem e a amar sem reservas.',
+    invocation: 'Santo Estêvão, rogai por nós!',
   },
-  '09-23': {
-    name: 'São Pio de Pietrelcina',
-    title: 'Presbítero Capuchinho',
-    lifespan: '1887 – 1968',
-    patronage: 'Voluntários, enfermos e alívio da ansiedade',
-    quote: 'Reze, espere e não se preocupe. A preocupação é inútil; Deus é misericordioso e ouvirá a sua oração.',
-  },
-  '05-22': {
-    name: 'Santa Rita de Cássia',
-    title: 'Religiosa Agostiniana',
-    lifespan: '1381 – 1457',
-    patronage: 'Causas impossíveis, reconciliação e famílias',
-    quote: 'Com paciência, perdão e oração perseverante, nenhum espinho pode sufocar a graça de Deus.',
+  '12-27': {
+    name: 'São João Evangelista',
+    title: 'Apóstolo e Evangelista',
+    lifespan: 'Século I',
+    patronage: 'Escritores, teólogos e amizade cristã',
+    biography:
+      'O discípulo amado que permaneceu fiel aos pés da Cruz e acolheu Maria em sua casa. Em seu Evangelho e em suas cartas, resumiu o coração da fé cristã numa frase luminosa: "Deus é amor".',
+    quote: 'Filhinhos, não amemos apenas de palavra, mas por atos e em verdade, porque Deus é amor.',
+    prayer:
+      'Senhor, pela luz do Evangelho anunciado por São João, ensinai-nos a permanecer no vosso amor e a reconhecer a vossa presença em cada irmão.',
+    invocation: 'São João Evangelista, rogai por nós!',
   },
 };
 
@@ -1113,6 +1287,14 @@ const MEDITATION_QUOTES_FOR_SAINTS = [
   'Perseverar na oração e no bem cotidiano é o caminho sereno da verdadeira santidade.',
   'A graça de Deus fortalece os humildes e faz florescer esperança em cada estação da vida.',
 ];
+
+function buildDefaultSaintPrayer(saintName: string): string {
+  return `Senhor nosso Deus, agradecemos pelo testemunho luminoso de ${saintName}. Concedei-nos um coração humilde, perseverança na oração e caridade concreta com todos os que cruzarem o nosso caminho hoje.`;
+}
+
+function buildDefaultInvocation(saintName: string): string {
+  return `${saintName}, rogai por nós!`;
+}
 
 const saintCache = new Map<string, LiveSaintPayload>();
 
@@ -1139,7 +1321,10 @@ function expandSaintHeading(rawHeading: string): { name: string; title: string }
   return { name: rawName, title: formattedTitle };
 }
 
-async function fetchSaintNameFromCalendar(month: number, day: number): Promise<{ name: string; title: string } | null> {
+async function fetchSaintNameFromCalendar(
+  month: number,
+  day: number,
+): Promise<{ name: string; title: string; otherSaints: string[] } | null> {
   const mm = String(month).padStart(2, '0');
   const dd = String(day).padStart(2, '0');
   const controller = new AbortController();
@@ -1162,7 +1347,12 @@ async function fetchSaintNameFromCalendar(month: number, day: number): Promise<{
           !/^(menu|busca|santo do dia|outros santos|liturgia|newsletter)/i.test(txt),
       );
     if (h2Matches.length === 0) return null;
-    return expandSaintHeading(h2Matches[0]);
+    const primary = expandSaintHeading(h2Matches[0]);
+    const otherSaints = h2Matches
+      .slice(1, 5)
+      .map((h) => expandSaintHeading(h).name)
+      .filter((n) => n && n.toLowerCase() !== primary.name.toLowerCase());
+    return { ...primary, otherSaints };
   })();
 
   const result = await withTimeout(task, 4500, null);
@@ -1170,9 +1360,14 @@ async function fetchSaintNameFromCalendar(month: number, day: number): Promise<{
   return result;
 }
 
+const WIKI_HEADERS = {
+  'User-Agent': 'UmaPalavraDeFe/1.0 (https://umapalavradefe.app; dev@umapalavradefe.app)',
+  Accept: 'application/json',
+};
+
 async function fetchWikipediaSummaryPt(
   saintName: string,
-): Promise<{ extract: string; lifespan: string; searchKey: string } | null> {
+): Promise<{ extract: string; lifespan: string; searchKey: string; pageImageFile?: string } | null> {
   const controller = new AbortController();
   const task = (async () => {
     const searchUrl = `https://pt.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
@@ -1180,7 +1375,7 @@ async function fetchWikipediaSummaryPt(
     )}&format=json&srlimit=1`;
     const searchRes = await fetch(searchUrl, {
       signal: controller.signal,
-      headers: { 'User-Agent': 'UmaPalavraDeFe/1.0' },
+      headers: WIKI_HEADERS,
     });
     if (!searchRes.ok) return null;
     const searchData = (await searchRes.json()) as {
@@ -1189,30 +1384,100 @@ async function fetchWikipediaSummaryPt(
     const title = searchData.query?.search?.[0]?.title;
     if (!title) return null;
 
-    const sumRes = await fetch(
-      `https://pt.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
-      {
-        signal: controller.signal,
-        headers: { 'User-Agent': 'UmaPalavraDeFe/1.0' },
-      },
-    );
-    if (!sumRes.ok) return null;
-    const sumData = (await sumRes.json()) as { extract?: string };
-    const extract = (sumData.extract || '').trim();
+    const infoUrl = `https://pt.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(
+      title,
+    )}&prop=pageimages|extracts&exintro=1&explaintext=1&redirects=1&format=json`;
+    const infoRes = await fetch(infoUrl, {
+      signal: controller.signal,
+      headers: WIKI_HEADERS,
+    });
+    if (!infoRes.ok) return null;
+    const infoData = (await infoRes.json()) as {
+      query?: {
+        pages?: Record<
+          string,
+          {
+            title?: string;
+            extract?: string;
+            pageimage?: string;
+          }
+        >;
+      };
+    };
+    const page = Object.values(infoData.query?.pages ?? {})[0];
+    const extract = (page?.extract || '').replace(/\s+/g, ' ').trim();
     if (!extract) return null;
 
-    // Try to extract years like (1850 — 1917) or (1850-1917)
     const yearsMatch = extract.match(/(\d{3,4})\s*[–—-]\s*(\d{3,4})/);
     const lifespan = yearsMatch ? `${yearsMatch[1]} – ${yearsMatch[2]}` : 'Memória Litúrgica';
 
     return {
-      extract: extract.length > 480 ? `${extract.slice(0, 476).trim()}…` : extract,
+      extract: extract.length > 520 ? `${extract.slice(0, 516).trim()}…` : extract,
       lifespan,
-      searchKey: title,
+      searchKey: page?.title || title,
+      pageImageFile: page?.pageimage || undefined,
     };
   })();
 
-  const result = await withTimeout(task, 3500, null);
+  const result = await withTimeout(task, 3800, null);
+  controller.abort();
+  return result;
+}
+
+async function verifyCommonsFilePublicDomain(
+  fileName: string,
+): Promise<{ imageUrl: string; imageLicense: string } | null> {
+  if (!fileName || !/\.(jpe?g|png)$/i.test(fileName)) return null;
+  if (/(map|chart|diagram|logo|icon|coat_of_arms|flag|signature|manuscript|pdf|djvu|plan)/i.test(fileName)) {
+    return null;
+  }
+
+  const controller = new AbortController();
+  const task = (async () => {
+    const url = `https://commons.wikimedia.org/w/api.php?action=query&titles=File:${encodeURIComponent(
+      fileName,
+    )}&prop=imageinfo&iiprop=extmetadata|url|size|mime&iiurlwidth=1200&format=json`;
+    const res = await fetch(url, { signal: controller.signal, headers: WIKI_HEADERS });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      query?: {
+        pages?: Record<
+          string,
+          {
+            imageinfo?: Array<{
+              url?: string;
+              thumburl?: string;
+              mime?: string;
+              width?: number;
+              height?: number;
+              extmetadata?: {
+                LicenseShortName?: { value?: string };
+              };
+            }>;
+          }
+        >;
+      };
+    };
+    const info = Object.values(data.query?.pages ?? {})[0]?.imageinfo?.[0];
+    if (!info) return null;
+    if (info.mime !== 'image/jpeg' && info.mime !== 'image/png') return null;
+    if (!info.width || !info.height || info.width < 360 || info.height < 360) return null;
+
+    const rawLicense = stripHtml(info.extmetadata?.LicenseShortName?.value ?? '');
+    if (!isStrictlyCommercialFreeLicense(rawLicense)) return null;
+
+    const targetUrl = info.thumburl || info.url;
+    if (!targetUrl) return null;
+    const dataUrl = await fetchImageAsDataUrl(targetUrl, 12000);
+    if (!dataUrl) return null;
+
+    return {
+      imageUrl: dataUrl,
+      imageLicense: 'Wikimedia Commons · Domínio Público / CC0 (Uso Comercial Livre)',
+    };
+  })();
+
+  const result = await withTimeout(task, 4200, null);
   controller.abort();
   return result;
 }
@@ -1220,17 +1485,18 @@ async function fetchWikipediaSummaryPt(
 async function findSaintPublicDomainPortrait(
   saintName: string,
   daySeed: number,
+  pageImageFile?: string,
 ): Promise<{ imageUrl: string; imageLicense: string }> {
+  // 1. Prefer the exact classical portrait from the saint's Wikipedia page if strictly PD / CC0
+  if (pageImageFile) {
+    const verified = await verifyCommonsFilePublicDomain(pageImageFile);
+    if (verified) return verified;
+  }
+
+  // 2. Search Wikimedia Commons strictly Public Domain / CC0 portraits for the saint
   const cleanSearch = saintName.replace(/^(São|Santa|Santo|Beato|Beata|Santos)\s+/i, '').trim();
-
-  // Search strictly Public Domain / CC0 portraits on Wikimedia & Art Institute of Chicago
-  const [wikiCandidates, articCandidates] = await Promise.all([
-    searchWikimediaPublicDomainOnly(`${cleanSearch} saint portrait`),
-    searchArtInstituteCC0(`${cleanSearch} saint`),
-  ]);
-
-  const combined = [...wikiCandidates, ...articCandidates];
-  for (const candidate of combined.slice(0, 3)) {
+  const wikiCandidates = await searchWikimediaPublicDomainOnly(`${cleanSearch} saint`);
+  for (const candidate of wikiCandidates.slice(0, 2)) {
     const dataUrl = await fetchImageAsDataUrl(candidate.imageUrl, 15000);
     if (dataUrl) {
       return {
@@ -1240,7 +1506,7 @@ async function findSaintPublicDomainPortrait(
     }
   }
 
-  // Crisp commercial-free local fallback
+  // 3. Crisp commercial-free curated devotional artwork fallback (never random museum objects)
   const localFallbacks = [
     '/src/assets/images/bible_scene_olive_light_1797891549030.jpg',
     '/src/assets/images/bible_scene_shepherd_valley_1797891548084.jpg',
@@ -1262,12 +1528,16 @@ async function resolveSaintForDate(month: number, day: number): Promise<LiveSain
 
   const feastDateLabel = `${day} de ${PT_MONTH_NAMES[month - 1]}`;
   const curated = CURATED_CALENDAR_SAINTS[key];
-  const calendarResult = await fetchSaintNameFromCalendar(month, day);
+  const calendarResult =
+    curated?.name && curated?.otherSaints
+      ? null
+      : await fetchSaintNameFromCalendar(month, day);
 
   const saintName = curated?.name || calendarResult?.name || `Memória Litúrgica de ${feastDateLabel}`;
   const saintTitle = curated?.title || calendarResult?.title || 'Testemunho de fé na tradição cristã';
 
-  const wiki = await fetchWikipediaSummaryPt(saintName);
+  const needsWiki = !curated?.biography || !curated?.imageUrl;
+  const wiki = needsWiki ? await fetchWikipediaSummaryPt(saintName) : null;
   const biography =
     curated?.biography ||
     wiki?.extract ||
@@ -1278,12 +1548,24 @@ async function resolveSaintForDate(month: number, day: number): Promise<LiveSain
   const quote =
     curated?.quote ||
     MEDITATION_QUOTES_FOR_SAINTS[(month * 31 + day) % MEDITATION_QUOTES_FOR_SAINTS.length];
+  const prayer = curated?.prayer || buildDefaultSaintPrayer(saintName);
+  const invocation = curated?.invocation || buildDefaultInvocation(saintName);
+  const otherSaints =
+    curated?.otherSaints && curated.otherSaints.length > 0
+      ? curated.otherSaints
+      : calendarResult?.otherSaints && calendarResult.otherSaints.length > 0
+        ? calendarResult.otherSaints
+        : undefined;
 
   let imageUrl = curated?.imageUrl || '';
   let imageLicense = curated?.imageLicense || '';
 
   if (!imageUrl) {
-    const portrait = await findSaintPublicDomainPortrait(wiki?.searchKey || saintName, month * 31 + day);
+    const portrait = await findSaintPublicDomainPortrait(
+      wiki?.searchKey || saintName,
+      month * 31 + day,
+      wiki?.pageImageFile,
+    );
     imageUrl = portrait.imageUrl;
     imageLicense = portrait.imageLicense;
   }
@@ -1298,13 +1580,77 @@ async function resolveSaintForDate(month: number, day: number): Promise<LiveSain
     patronage,
     biography,
     quote,
+    prayer,
+    invocation,
+    otherSaints,
     imageUrl,
     imageLicense,
-    sourceNote: `Calendário litúrgico de ${feastDateLabel} · Biografia de referência aberta (Wikipédia / domínio público)`,
+    sourceNote: `Calendário litúrgico de ${feastDateLabel} · Referência aberta em Domínio Público / CC0`,
   };
 
   saintCache.set(key, payload);
   return payload;
+}
+
+async function searchSaintByName(query: string): Promise<LiveSaintPayload | null> {
+  const norm = normalizeKey(query);
+  if (!norm) return null;
+
+  // 1. Check curated Brazilian calendar saints first
+  for (const [mmdd, entry] of Object.entries(CURATED_CALENDAR_SAINTS)) {
+    const searchable = normalizeKey(
+      `${entry.name || ''} ${entry.title || ''} ${entry.patronage || ''}`,
+    );
+    if (searchable.includes(norm)) {
+      const [mm, dd] = mmdd.split('-').map(Number);
+      if (mm && dd) {
+        return resolveSaintForDate(mm, dd);
+      }
+    }
+  }
+
+  // 2. Live open-reference lookup on Wikipedia PT (strictly factual summary + CC0/PD portrait)
+  const searchTerm = /(sao|santa|santo|beato|beata|nossa senhora)/i.test(norm)
+    ? query.trim()
+    : `Santo ${query.trim()}`;
+  const wiki = await fetchWikipediaSummaryPt(searchTerm);
+  if (!wiki) return null;
+
+  const displayName = wiki.searchKey;
+  const seed = displayName.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const portrait = await findSaintPublicDomainPortrait(displayName, seed, wiki.pageImageFile);
+
+  // Try to detect a feast date mention in the Wikipedia summary (e.g. "13 de junho")
+  const feastMatch = wiki.extract.match(
+    /(\d{1,2})\s+de\s+(janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)/i,
+  );
+  let feastMonthDay = '';
+  let feastDateLabel = 'Memória Litúrgica';
+  if (feastMatch) {
+    const dNum = Number(feastMatch[1]);
+    const mIdx = PT_MONTH_NAMES.findIndex((m) => normalizeKey(m) === normalizeKey(feastMatch[2]));
+    if (mIdx >= 0 && dNum >= 1 && dNum <= 31) {
+      feastMonthDay = `${String(mIdx + 1).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
+      feastDateLabel = `${dNum} de ${PT_MONTH_NAMES[mIdx]}`;
+    }
+  }
+
+  return {
+    id: `saint-search-${normalizeKey(displayName).replace(/[^a-z0-9]+/g, '-')}`,
+    name: displayName,
+    title: 'Testemunho de fé na tradição cristã',
+    feastMonthDay,
+    feastDateLabel,
+    lifespan: wiki.lifespan,
+    patronage: 'Fé, intercessão e caridade cristã',
+    biography: wiki.extract,
+    quote: MEDITATION_QUOTES_FOR_SAINTS[seed % MEDITATION_QUOTES_FOR_SAINTS.length],
+    prayer: buildDefaultSaintPrayer(displayName),
+    invocation: buildDefaultInvocation(displayName),
+    imageUrl: portrait.imageUrl,
+    imageLicense: portrait.imageLicense,
+    sourceNote: 'Referência aberta em Português Brasil · Imagem CC0 / Domínio Público',
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1416,6 +1762,23 @@ app.get('/api/saint-of-the-day', async (req, res) => {
 
   const saint = await resolveSaintForDate(month, day);
   res.json(saint);
+});
+
+// Search any saint by name (Brazilian calendar saints + Wikipedia PT open-reference + CC0 portrait)
+app.get('/api/saints/search', async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (q.length < 2) {
+    res.status(400).json({ error: 'Digite ao menos 2 letras para buscar um santo.' });
+    return;
+  }
+
+  const found = await searchSaintByName(q);
+  if (!found) {
+    res.status(404).json({ error: `Nenhum santo encontrado para “${q}”.` });
+    return;
+  }
+
+  res.json(found);
 });
 
 // High-resolution commercial-safe (CC0 / Public Domain ONLY) 4:5 illustration search across 4 sources

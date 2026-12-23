@@ -109,3 +109,14 @@ export async function fetchSaintOfTheDay(date: Date): Promise<Saint> {
 
   return (await res.json()) as Saint;
 }
+
+export async function searchSaintByNameApi(query: string): Promise<Saint> {
+  const res = await fetch(`/api/saints/search?q=${encodeURIComponent(query)}`);
+
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(body.error || 'Não foi possível localizar esse santo agora.');
+  }
+
+  return (await res.json()) as Saint;
+}

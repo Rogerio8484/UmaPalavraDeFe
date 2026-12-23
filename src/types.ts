@@ -49,6 +49,9 @@ export interface Saint {
   patronage: string;
   biography: string;
   quote: string;
+  prayer?: string;
+  invocation?: string;
+  otherSaints?: string[];
   imageUrl: string;
   imageLicense?: string;
   sourceNote?: string;
