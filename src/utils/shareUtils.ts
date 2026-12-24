@@ -1,3 +1,12 @@
+import {
+  detectWebViewEnvironment,
+  notifyKodularBridge,
+  prepareServerHttpsDownload,
+  sanitizeClientFilename,
+  triggerHttpsDownloadInBrowserOrWebView,
+  type PreparedImageDownload,
+} from './kodularDownload';
+
 export type ShareTarget =
   | 'all'
   | 'whatsapp'
@@ -8,6 +17,14 @@ export type ShareTarget =
 export interface ShareImageResult {
   status: 'shared' | 'downloaded' | 'cancelled';
   message: string;
+  prepared?: PreparedImageDownload | null;
+}
+
+export interface DownloadCanvasResult {
+  ok: boolean;
+  method: 'https-server' | 'blob-fallback';
+  isWebView: boolean;
+  prepared?: PreparedImageDownload | null;
 }
 
 export async function copyTextToClipboard(text: string): Promise<boolean> {
@@ -35,6 +52,7 @@ export function canvasToPngFile(
   canvas: HTMLCanvasElement,
   filename: string,
 ): Promise<File | null> {
+  const safeName = sanitizeClientFilename(filename);
   return new Promise((resolve) => {
     canvas.toBlob(
       (blob) => {
@@ -43,7 +61,7 @@ export function canvasToPngFile(
           return;
         }
         try {
-          resolve(new File([blob], filename, { type: 'image/png' }));
+          resolve(new File([blob], safeName, { type: 'image/png' }));
         } catch {
           resolve(null);
         }
@@ -54,22 +72,23 @@ export function canvasToPngFile(
   });
 }
 
-export function downloadCanvasPng(
+function downloadCanvasBlobFallback(
   canvas: HTMLCanvasElement,
   filename: string,
 ): Promise<boolean> {
+  const safeName = sanitizeClientFilename(filename);
   return new Promise((resolve) => {
     const triggerAnchor = (href: string, revokeAfter: boolean) => {
       try {
         const link = document.createElement('a');
         link.href = href;
-        link.download = filename;
+        link.download = safeName;
         link.rel = 'noopener';
         link.style.display = 'none';
         document.body.appendChild(link);
         link.click();
         window.setTimeout(() => {
-          document.body.removeChild(link);
+          if (link.parentNode) link.parentNode.removeChild(link);
           if (revokeAfter) URL.revokeObjectURL(href);
         }, 1200);
         resolve(true);
@@ -96,6 +115,44 @@ export function downloadCanvasPng(
 
     triggerAnchor(canvas.toDataURL('image/png', 1), false);
   });
+}
+
+/**
+ * Kodular WebView & universal mobile/desktop PNG download:
+ * 1. Uses a real HTTPS `/api/images/download/<token>/<filename>.png` URL with
+ *    `Content-Disposition: attachment` so Android DownloadManager, Kodular Web_Viewer,
+ *    and CustomWebView download the image reliably (never failing on `blob:` / `data:` URIs).
+ * 2. Emits a compact JSON event to `window.AppInventor.setWebViewString(...)` if running in Kodular.
+ * 3. Falls back cleanly to a local Blob download only if the server is unavailable.
+ */
+export async function downloadCanvasPng(
+  canvas: HTMLCanvasElement,
+  filename: string,
+  prePrepared?: PreparedImageDownload | null,
+): Promise<DownloadCanvasResult> {
+  const safeName = sanitizeClientFilename(filename);
+  const env = detectWebViewEnvironment();
+
+  const prepared =
+    prePrepared ?? (await prepareServerHttpsDownload(canvas, safeName));
+
+  if (prepared) {
+    triggerHttpsDownloadInBrowserOrWebView(prepared.downloadUrl, prepared.filename, env);
+    return {
+      ok: true,
+      method: 'https-server',
+      isWebView: env.isWebView,
+      prepared,
+    };
+  }
+
+  const ok = await downloadCanvasBlobFallback(canvas, safeName);
+  return {
+    ok,
+    method: 'blob-fallback',
+    isWebView: env.isWebView,
+    prepared: null,
+  };
 }
 
 export function supportsNativeFileShare(): boolean {
@@ -144,13 +201,15 @@ export async function shareCanvasImageToApps(options: {
   title: string;
   text: string;
   target?: ShareTarget;
+  prePrepared?: PreparedImageDownload | null;
 }): Promise<ShareImageResult> {
-  const { canvas, filename, title, text, target = 'all' } = options;
+  const { canvas, filename, title, text, target = 'all', prePrepared } = options;
+  const safeName = sanitizeClientFilename(filename);
 
   // Copy caption quietly so user can paste it in Instagram/Stories/Status immediately
   await copyTextToClipboard(text);
 
-  const file = await canvasToPngFile(canvas, filename);
+  const file = await canvasToPngFile(canvas, safeName);
 
   // Mobile Web Share API Level 2 — opens OS share sheet with WhatsApp, WhatsApp Business,
   // WhatsApp Status, Instagram (Feed & Stories), Facebook, and every installed app on the phone!
@@ -170,6 +229,7 @@ export async function shareCanvasImageToApps(options: {
         return {
           status: 'shared',
           message: 'Imagem enviada pelo menu de compartilhamento do seu aparelho!',
+          prepared: prePrepared ?? null,
         };
       }
     } catch (err) {
@@ -177,28 +237,41 @@ export async function shareCanvasImageToApps(options: {
         return {
           status: 'cancelled',
           message: '',
+          prepared: prePrepared ?? null,
         };
       }
     }
   }
 
-  // Fallback for desktop browsers: download crisp 1080×1350px PNG + copy caption
-  downloadCanvasPng(canvas, filename);
+  // Fallback for Kodular WebView & desktop browsers: real HTTPS PNG download + Kodular bridge signal
+  const downloadResult = await downloadCanvasPng(canvas, safeName, prePrepared);
+
+  if (downloadResult.prepared) {
+    notifyKodularBridge({
+      action: 'share_image',
+      url: downloadResult.prepared.downloadUrl,
+      filename: downloadResult.prepared.filename,
+      mimeType: 'image/png',
+      target,
+      text,
+    });
+  }
 
   const targetMessages: Record<ShareTarget, string> = {
-    all: 'Imagem 4:5 (1080×1350px) salva e legenda copiada! No celular, o botão abre direto WhatsApp, WhatsApp Business, Instagram e Facebook.',
+    all: 'Imagem 4:5 (1080×1350px) salva na pasta Downloads e legenda copiada! Agora basta anexar nos apps do celular (WhatsApp, Instagram ou Facebook).',
     whatsapp:
-      'Imagem PNG salva e legenda copiada! Anexe a imagem no WhatsApp ou WhatsApp Business.',
+      'Imagem PNG salva em Downloads e legenda copiada! Anexe a imagem no WhatsApp ou WhatsApp Business.',
     'whatsapp-status':
-      'Imagem 4:5 salva e legenda copiada! Abra o Status do WhatsApp e selecione a imagem na galeria.',
+      'Imagem 4:5 salva em Downloads e legenda copiada! Abra o Status do WhatsApp e selecione a imagem na galeria.',
     instagram:
-      'Imagem 4:5 (1080×1350px) salva e legenda copiada! Publique direto no Feed ou Stories do Instagram.',
+      'Imagem 4:5 (1080×1350px) salva em Downloads e legenda copiada! Publique direto no Feed ou Stories do Instagram.',
     facebook:
-      'Imagem 4:5 salva e legenda copiada! Publique a imagem no Feed ou Stories do Facebook.',
+      'Imagem 4:5 salva em Downloads e legenda copiada! Publique a imagem no Feed ou Stories do Facebook.',
   };
 
   return {
     status: 'downloaded',
     message: targetMessages[target],
+    prepared: downloadResult.prepared ?? null,
   };
 }

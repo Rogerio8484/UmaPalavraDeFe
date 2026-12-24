@@ -1,11 +1,13 @@
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { ImageDownloadStore, MAX_DOWNLOAD_IMAGE_BYTES } from './src/utils/imageDownloadStore';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+const imageDownloadStore = new ImageDownloadStore();
 app.use(express.json({ limit: '1mb' }));
 
 // Complete 66-book mapping from Portuguese (normalized) to USFM 3-letter codes for Bíblia Livre (por_blj)
@@ -1871,6 +1873,51 @@ app.post('/api/verse-image', async (req, res) => {
   };
   imageCache.set(cacheKey, payload);
   res.json(payload);
+});
+
+// Kodular WebView & Android DownloadManager compatible HTTPS PNG download pipeline
+// Converts client-rendered Canvas PNG into a temporary real HTTPS URL with Content-Disposition: attachment
+app.post(
+  '/api/images/prepare-download',
+  express.raw({ type: 'image/png', limit: MAX_DOWNLOAD_IMAGE_BYTES }),
+  (req, res) => {
+    const rawBuffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    const rawFilename = typeof req.query.filename === 'string' ? req.query.filename : undefined;
+
+    const stored = imageDownloadStore.store(rawBuffer, rawFilename);
+    if (!stored.ok) {
+      res.status(400).json({ error: stored.error });
+      return;
+    }
+
+    const { token, filename } = stored.entry;
+    res.json({
+      token,
+      filename,
+      downloadPath: `/api/images/download/${token}/${filename}`,
+      inlinePath: `/api/images/download/${token}/${filename}?inline=1`,
+    });
+  },
+);
+
+app.get('/api/images/download/:token/:filename', (req, res) => {
+  const token = typeof req.params.token === 'string' ? req.params.token : '';
+  const entry = imageDownloadStore.get(token);
+
+  if (!entry) {
+    res.status(404).json({ error: 'Imagem expirada ou não encontrada. Gere a imagem novamente.' });
+    return;
+  }
+
+  const inlineMode = req.query.inline === '1';
+  const disposition = inlineMode ? 'inline' : 'attachment';
+
+  res.setHeader('Content-Type', 'image/png');
+  res.setHeader('Content-Length', String(entry.buffer.length));
+  res.setHeader('Content-Disposition', `${disposition}; filename="${entry.filename}"`);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'private, max-age=300');
+  res.status(200).send(entry.buffer);
 });
 
 async function startServer() {
