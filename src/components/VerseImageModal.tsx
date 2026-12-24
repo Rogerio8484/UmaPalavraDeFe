@@ -20,10 +20,6 @@ import {
   shareCanvasImageToApps,
   type ShareTarget,
 } from '../utils/shareUtils';
-import {
-  prepareServerHttpsDownload,
-  type PreparedImageDownload,
-} from '../utils/kodularDownload';
 import { FacebookIcon, WhatsAppIcon } from './VerseCard';
 
 interface VerseImageModalProps {
@@ -45,21 +41,17 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
   const [error, setError] = useState<string | null>(null);
   const [copiedCaption, setCopiedCaption] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
-  const [downloading, setDownloading] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
-  const [preparedDownload, setPreparedDownload] = useState<PreparedImageDownload | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     setOffset(0);
     setStyle('editorial');
     setDownloaded(false);
-    setDownloading(false);
     setShareFeedback(null);
     setPreviewDataUrl(null);
-    setPreparedDownload(null);
   }, [verse?.id]);
 
   useEffect(() => {
@@ -93,28 +85,15 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
     if (!verse || !illustration || !canvasRef.current) return;
     let cancelled = false;
     setDownloaded(false);
-    setPreparedDownload(null);
     const credit = `${illustration.sourceTitle} · ${illustration.license}`;
-    const filenameSlug = verse.reference
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-');
-    const filename = `uma-palavra-de-fe-${filenameSlug}-1080x1350.png`;
-
     renderVersePosterToCanvas(canvasRef.current, verse, illustration.imageUrl, style, credit)
-      .then(async () => {
-        if (cancelled || !canvasRef.current) return;
-        try {
-          setPreviewDataUrl(canvasRef.current.toDataURL('image/png', 1));
-        } catch {
-          setPreviewDataUrl(null);
-        }
-        // Pre-upload PNG to our server so Kodular WebView & Android DownloadManager
-        // get a real HTTPS URL synchronously on tap (never blocked by blob:/data: limits).
-        const prepared = await prepareServerHttpsDownload(canvasRef.current, filename);
-        if (!cancelled && prepared) {
-          setPreparedDownload(prepared);
+      .then(() => {
+        if (!cancelled && canvasRef.current) {
+          try {
+            setPreviewDataUrl(canvasRef.current.toDataURL('image/png', 1));
+          } catch {
+            setPreviewDataUrl(null);
+          }
         }
       })
       .catch(() => {});
@@ -149,20 +128,12 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
 
   async function handleDownloadPng() {
     const canvas = canvasRef.current;
-    if (!canvas || downloading) return;
-    setDownloading(true);
-    try {
-      const result = await downloadCanvasPng(canvas, buildFilename(), preparedDownload);
-      if (result.prepared) {
-        setPreparedDownload(result.prepared);
-      }
-      setDownloaded(true);
-      setShareFeedback(
-        'Imagem salva na pasta Downloads do celular! Se preferir, toque e segure a prévia da imagem ou use o link direto abaixo para abrir/salvar na Galeria.',
-      );
-    } finally {
-      setDownloading(false);
-    }
+    if (!canvas) return;
+    await downloadCanvasPng(canvas, buildFilename());
+    setDownloaded(true);
+    setShareFeedback(
+      'Imagem salva na pasta Downloads do celular! Dica: no iPhone ou Android, você também pode segurar o dedo sobre a prévia ao lado e tocar em "Salvar na Galeria / Fotos".',
+    );
   }
 
   async function handleShareImage(target: ShareTarget) {
@@ -177,11 +148,7 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
         title: `${verse.reference} — Uma palavra de Fé`,
         text: buildCaption(),
         target,
-        prePrepared: preparedDownload,
       });
-      if (result.prepared) {
-        setPreparedDownload(result.prepared);
-      }
       if (result.message) {
         setShareFeedback(result.message);
       }
@@ -197,8 +164,7 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
     window.setTimeout(() => setCopiedCaption(false), 2000);
   }
 
-  const disabledActions = loading || !illustration || sharing || downloading;
-  const displayPreviewUrl = preparedDownload?.inlineUrl || previewDataUrl;
+  const disabledActions = loading || !illustration || sharing;
 
   return (
     <div
@@ -245,11 +211,11 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
                   height={POSTER_HEIGHT}
                   data-testid="verse-poster-canvas"
                   aria-label={`Prévia da imagem 4:5 para ${verse.reference}`}
-                  className={`w-full h-full object-contain block ${displayPreviewUrl ? 'sr-only' : ''}`}
+                  className={`w-full h-full object-contain block ${previewDataUrl ? 'sr-only' : ''}`}
                 />
-                {displayPreviewUrl && !loading && (
+                {previewDataUrl && !loading && (
                   <img
-                    src={displayPreviewUrl}
+                    src={previewDataUrl}
                     alt={`Imagem pronta de ${verse.reference} — segure para salvar na galeria`}
                     className="w-full h-full object-contain block select-none"
                   />
@@ -264,7 +230,7 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
                   </div>
                 )}
               </div>
-              {displayPreviewUrl && !loading && (
+              {previewDataUrl && !loading && (
                 <p className="mt-2 text-[11px] text-center text-[#4A5A4B] dark:text-[#9FA9A0] max-w-[360px]">
                   No celular, toque em <strong>Baixar imagem</strong> ou segure o dedo sobre a imagem para salvar direto na Galeria.
                 </p>
@@ -448,19 +414,6 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
                     )}
                   </button>
                 </div>
-
-                {downloaded && preparedDownload?.downloadUrl && (
-                  <div className="text-center">
-                    <a
-                      href={preparedDownload.downloadUrl}
-                      download={preparedDownload.filename}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2E7D32] dark:text-[#81C784] underline underline-offset-4 hover:text-[#1B5E20]"
-                    >
-                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Baixar novamente pelo link direto (PNG HD)</span>
-                    </a>
-                  </div>
-                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5C5C58] dark:text-[#A8A8A4] pt-1">
                   <a

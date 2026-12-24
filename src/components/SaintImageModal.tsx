@@ -10,10 +10,6 @@ import {
   shareCanvasImageToApps,
   type ShareTarget,
 } from '../utils/shareUtils';
-import {
-  prepareServerHttpsDownload,
-  type PreparedImageDownload,
-} from '../utils/kodularDownload';
 import { FacebookIcon, WhatsAppIcon } from './VerseCard';
 
 interface SaintImageModalProps {
@@ -24,33 +20,25 @@ interface SaintImageModalProps {
 export function SaintImageModal({ saint, onClose }: SaintImageModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [downloaded, setDownloaded] = useState(false);
-  const [downloading, setDownloading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
-  const [preparedDownload, setPreparedDownload] = useState<PreparedImageDownload | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     setShareFeedback(null);
     setDownloaded(false);
-    setDownloading(false);
     setPreviewDataUrl(null);
-    setPreparedDownload(null);
     if (!saint || !canvasRef.current) return;
-    const filename = `santo-do-dia-${saint.id}-1080x1350.png`;
     renderSaintPosterToCanvas(canvasRef.current, saint)
-      .then(async () => {
-        if (cancelled || !canvasRef.current) return;
-        try {
-          setPreviewDataUrl(canvasRef.current.toDataURL('image/png', 1));
-        } catch {
-          setPreviewDataUrl(null);
-        }
-        const prepared = await prepareServerHttpsDownload(canvasRef.current, filename);
-        if (!cancelled && prepared) {
-          setPreparedDownload(prepared);
+      .then(() => {
+        if (!cancelled && canvasRef.current) {
+          try {
+            setPreviewDataUrl(canvasRef.current.toDataURL('image/png', 1));
+          } catch {
+            setPreviewDataUrl(null);
+          }
         }
       })
       .catch(() => {});
@@ -79,20 +67,12 @@ export function SaintImageModal({ saint, onClose }: SaintImageModalProps) {
   }
 
   async function handleDownload() {
-    if (!canvasRef.current || downloading) return;
-    setDownloading(true);
-    try {
-      const result = await downloadCanvasPng(canvasRef.current, buildFilename(), preparedDownload);
-      if (result.prepared) {
-        setPreparedDownload(result.prepared);
-      }
-      setDownloaded(true);
-      setShareFeedback(
-        'Imagem salva na pasta Downloads do celular! Se preferir, toque e segure a prévia da imagem ou use o link direto abaixo para abrir/salvar na Galeria.',
-      );
-    } finally {
-      setDownloading(false);
-    }
+    if (!canvasRef.current) return;
+    await downloadCanvasPng(canvasRef.current, buildFilename());
+    setDownloaded(true);
+    setShareFeedback(
+      'Imagem salva na pasta Downloads do celular! Dica: no iPhone ou Android, você também pode segurar o dedo sobre a prévia ao lado e tocar em "Salvar na Galeria / Fotos".',
+    );
   }
 
   async function handleShareImage(target: ShareTarget) {
@@ -106,11 +86,7 @@ export function SaintImageModal({ saint, onClose }: SaintImageModalProps) {
         title: `Santo do Dia — ${saint.name}`,
         text: buildCaption(),
         target,
-        prePrepared: preparedDownload,
       });
-      if (result.prepared) {
-        setPreparedDownload(result.prepared);
-      }
       if (result.message) {
         setShareFeedback(result.message);
       }
@@ -125,8 +101,6 @@ export function SaintImageModal({ saint, onClose }: SaintImageModalProps) {
     setShareFeedback('Frase copiada para colar no Instagram, Status ou Facebook.');
     window.setTimeout(() => setCopied(false), 2000);
   }
-
-  const displayPreviewUrl = preparedDownload?.inlineUrl || previewDataUrl;
 
   return (
     <div
@@ -172,17 +146,17 @@ export function SaintImageModal({ saint, onClose }: SaintImageModalProps) {
                   height={POSTER_HEIGHT}
                   data-testid="saint-poster-canvas"
                   aria-label={`Cartão com imagem e frase de ${saint.name}`}
-                  className={`w-full h-full object-contain block ${displayPreviewUrl ? 'sr-only' : ''}`}
+                  className={`w-full h-full object-contain block ${previewDataUrl ? 'sr-only' : ''}`}
                 />
-                {displayPreviewUrl && (
+                {previewDataUrl && (
                   <img
-                    src={displayPreviewUrl}
+                    src={previewDataUrl}
                     alt={`Imagem pronta de ${saint.name} — segure para salvar na galeria`}
                     className="w-full h-full object-contain block select-none"
                   />
                 )}
               </div>
-              {displayPreviewUrl && (
+              {previewDataUrl && (
                 <p className="mt-2 text-[11px] text-center text-[#4A5A4B] dark:text-[#9FA9A0] max-w-[330px]">
                   Toque em <strong>Baixar imagem</strong> ou segure o dedo sobre a imagem para salvar direto na Galeria.
                 </p>
@@ -272,9 +246,8 @@ export function SaintImageModal({ saint, onClose }: SaintImageModalProps) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
                     type="button"
-                    disabled={downloading}
                     onClick={handleDownload}
-                    className={`inline-flex items-center justify-center gap-2 min-h-[46px] px-3.5 py-2.5 rounded-xl text-sm font-semibold border transition-colors disabled:opacity-50 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#4CAF50] ${
+                    className={`inline-flex items-center justify-center gap-2 min-h-[46px] px-3.5 py-2.5 rounded-xl text-sm font-semibold border transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#4CAF50] ${
                       downloaded
                         ? 'bg-[#E8F5E9] dark:bg-[#1B331E] border-[#2E7D32] dark:border-[#4CAF50] text-[#1B5E20] dark:text-[#81C784]'
                         : 'bg-white dark:bg-[#242424] border-[#2E7D32]/50 dark:border-[#4CAF50]/60 text-[#1B5E20] dark:text-[#81C784] hover:bg-[#E8F5E9] dark:hover:bg-[#1E2E20]'
@@ -311,19 +284,6 @@ export function SaintImageModal({ saint, onClose }: SaintImageModalProps) {
                     )}
                   </button>
                 </div>
-
-                {downloaded && preparedDownload?.downloadUrl && (
-                  <div className="text-center">
-                    <a
-                      href={preparedDownload.downloadUrl}
-                      download={preparedDownload.filename}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2E7D32] dark:text-[#81C784] underline underline-offset-4 hover:text-[#1B5E20]"
-                    >
-                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Baixar novamente pelo link direto (PNG HD)</span>
-                    </a>
-                  </div>
-                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5C5C58] dark:text-[#A8A8A4] pt-0.5">
                   <a
