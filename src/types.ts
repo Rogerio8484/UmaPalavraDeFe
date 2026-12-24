@@ -57,6 +57,93 @@ export interface Saint {
   sourceNote?: string;
 }
 
+export interface DailyGospel {
+  id: string;
+  feastMonthDay: string;
+  dateLabel: string;
+  liturgicalSeason: string;
+  title: string;
+  reference: string;
+  book: string;
+  chapter: number;
+  startVerse: number;
+  endVerse: number;
+  acclamation: string;
+  verses: ChapterVerse[];
+  keyVerseText: string;
+  reflection: string;
+  practicalStep: string;
+  translation: string;
+  imageUrl: string;
+  imageCredit: string;
+}
+
+export type DailyPrayerMoment =
+  | 'dia'
+  | 'manha'
+  | 'meio-dia'
+  | 'noite'
+  | 'familia'
+  | 'cura'
+  | 'gratidao';
+
+export interface DailyPrayer {
+  id: string;
+  title: string;
+  moment: DailyPrayerMoment;
+  momentLabel: string;
+  openingVerse: string;
+  openingReference: string;
+  body: string[];
+  invocation: string;
+  intention: string;
+}
+
+export type ClassicPrayerCategory =
+  | 'todas'
+  | 'biblicas'
+  | 'marianas'
+  | 'protecao'
+  | 'tradicao';
+
+export interface ClassicPrayer {
+  id: string;
+  title: string;
+  latinTitle?: string;
+  category: Exclude<ClassicPrayerCategory, 'todas'>;
+  categoryLabel: string;
+  century: string;
+  shortSubtitle: string;
+  text: string[];
+  originTitle: string;
+  originSummary: string;
+  historicalNote: string;
+  iconKind: 'cross' | 'rose' | 'dove' | 'shield' | 'chalice' | 'book' | 'flame' | 'olive';
+}
+
+export type RosaryMysterySetId = 'gozosos' | 'luminosos' | 'dolorosos' | 'gloriosos';
+
+export interface RosaryMystery {
+  number: 1 | 2 | 3 | 4 | 5;
+  title: string;
+  reference: string;
+  scriptureQuote: string;
+  meditation: string;
+  spiritualFruit: string;
+  imageUrl: string;
+  artistCredit: string;
+}
+
+export interface RosaryMysterySet {
+  id: RosaryMysterySetId;
+  name: string;
+  shortName: string;
+  daysLabel: string;
+  dayNumbers: number[]; // 0 = Sun, 1 = Mon, ... 6 = Sat
+  accentSubtitle: string;
+  mysteries: RosaryMystery[];
+}
+
 export type HistoryAction = 'visualizado' | 'contexto' | 'copiado' | 'compartilhado' | 'imagem';
 
 export interface HistoryEntry {
@@ -67,4 +154,12 @@ export interface HistoryEntry {
 
 export type PosterStyle = 'editorial' | 'centered' | 'minimal';
 
-export type ActiveTab = 'inicio' | 'santo' | 'favoritos' | 'historico';
+export type ActiveTab =
+  | 'inicio'
+  | 'evangelho'
+  | 'oracao-do-dia'
+  | 'oracoes-classicas'
+  | 'terco'
+  | 'santo'
+  | 'favoritos'
+  | 'historico';

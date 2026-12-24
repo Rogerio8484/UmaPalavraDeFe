@@ -112,3 +112,24 @@ test('supports forward arrow navigation from exit prompt back into Home tab', ()
     closeExitPrompt: true,
   });
 });
+
+test('validates and walks back across the new devotional tabs (evangelho, oracao-do-dia, oracoes-classicas, terco)', () => {
+  assert.equal(isAppHistoryState(createTabHistoryState('evangelho', 2)), true);
+  assert.equal(isAppHistoryState(createTabHistoryState('oracao-do-dia', 3)), true);
+  assert.equal(isAppHistoryState(createTabHistoryState('oracoes-classicas', 4)), true);
+  assert.equal(isAppHistoryState(createTabHistoryState('terco', 5)), true);
+
+  const fromTercoToEvangelho = resolvePopStateTransition(createTabHistoryState('evangelho', 2), {
+    activeTab: 'terco',
+    hasOpenModal: false,
+    showExitPrompt: false,
+  });
+  assert.deepEqual(fromTercoToEvangelho, {
+    type: 'navigate-tab',
+    tab: 'evangelho',
+    depth: 2,
+    closeModals: true,
+    closeExitPrompt: true,
+  });
+});
+

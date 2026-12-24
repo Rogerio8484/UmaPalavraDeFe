@@ -43,12 +43,15 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
   const [downloaded, setDownloaded] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+  const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     setOffset(0);
     setStyle('editorial');
+    setDownloaded(false);
     setShareFeedback(null);
+    setPreviewDataUrl(null);
   }, [verse?.id]);
 
   useEffect(() => {
@@ -80,10 +83,23 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
 
   useEffect(() => {
     if (!verse || !illustration || !canvasRef.current) return;
+    let cancelled = false;
+    setDownloaded(false);
     const credit = `${illustration.sourceTitle} · ${illustration.license}`;
-    renderVersePosterToCanvas(canvasRef.current, verse, illustration.imageUrl, style, credit).catch(
-      () => {},
-    );
+    renderVersePosterToCanvas(canvasRef.current, verse, illustration.imageUrl, style, credit)
+      .then(() => {
+        if (!cancelled && canvasRef.current) {
+          try {
+            setPreviewDataUrl(canvasRef.current.toDataURL('image/png', 1));
+          } catch {
+            setPreviewDataUrl(null);
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [verse, illustration, style]);
 
   useEffect(() => {
@@ -110,13 +126,14 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
     return `${formatVerseForClipboard(verse!)}\n\n#UmaPalavraDeFe #Biblia #VersiculoDoDia #Fe`;
   }
 
-  function handleDownloadPng() {
+  async function handleDownloadPng() {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    downloadCanvasPng(canvas, buildFilename());
+    await downloadCanvasPng(canvas, buildFilename());
     setDownloaded(true);
-    setShareFeedback('Imagem 4:5 (1080×1350px) salva no seu dispositivo.');
-    window.setTimeout(() => setDownloaded(false), 2200);
+    setShareFeedback(
+      'Imagem salva na pasta Downloads do celular! Dica: no iPhone ou Android, você também pode segurar o dedo sobre a prévia ao lado e tocar em "Salvar na Galeria / Fotos".',
+    );
   }
 
   async function handleShareImage(target: ShareTarget) {
@@ -194,8 +211,15 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
                   height={POSTER_HEIGHT}
                   data-testid="verse-poster-canvas"
                   aria-label={`Prévia da imagem 4:5 para ${verse.reference}`}
-                  className="w-full h-full object-contain block"
+                  className={`w-full h-full object-contain block ${previewDataUrl ? 'sr-only' : ''}`}
                 />
+                {previewDataUrl && !loading && (
+                  <img
+                    src={previewDataUrl}
+                    alt={`Imagem pronta de ${verse.reference} — segure para salvar na galeria`}
+                    className="w-full h-full object-contain block select-none"
+                  />
+                )}
                 {loading && (
                   <div className="absolute inset-0 bg-black/65 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center text-white gap-3">
                     <Loader2 className="w-7 h-7 text-[#4CAF50] animate-spin" aria-hidden="true" />
@@ -206,6 +230,11 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
                   </div>
                 )}
               </div>
+              {previewDataUrl && !loading && (
+                <p className="mt-2 text-[11px] text-center text-[#4A5A4B] dark:text-[#9FA9A0] max-w-[360px]">
+                  No celular, toque em <strong>Baixar imagem</strong> ou segure o dedo sobre a imagem para salvar direto na Galeria.
+                </p>
+              )}
 
               {illustration && !loading && (
                 <div className="mt-3 text-xs text-center text-[#5C5C58] dark:text-[#A8A8A4] max-w-[360px] space-y-0.5">
@@ -348,17 +377,21 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
                     type="button"
                     disabled={disabledActions}
                     onClick={handleDownloadPng}
-                    className="inline-flex items-center justify-center gap-2 min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-medium bg-white dark:bg-[#242424] border border-[#E6E6E2] dark:border-[#323232] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors disabled:opacity-50 whitespace-nowrap"
+                    className={`inline-flex items-center justify-center gap-2 min-h-[46px] px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors disabled:opacity-50 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#4CAF50] ${
+                      downloaded
+                        ? 'bg-[#E8F5E9] dark:bg-[#1B331E] border-[#2E7D32] dark:border-[#4CAF50] text-[#1B5E20] dark:text-[#81C784]'
+                        : 'bg-white dark:bg-[#242424] border-[#2E7D32]/50 dark:border-[#4CAF50]/60 text-[#1B5E20] dark:text-[#81C784] hover:bg-[#E8F5E9] dark:hover:bg-[#1E2E20]'
+                    }`}
                   >
                     {downloaded ? (
                       <>
-                        <Check className="w-4 h-4 text-[#2E7D32] dark:text-[#4CAF50]" aria-hidden="true" />
-                        <span>PNG HD salvo</span>
+                        <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Imagem salva</span>
                       </>
                     ) : (
                       <>
-                        <Download className="w-4 h-4" aria-hidden="true" />
-                        <span>Baixar PNG (1080×1350)</span>
+                        <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Baixar imagem</span>
                       </>
                     )}
                   </button>
@@ -366,7 +399,7 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
                   <button
                     type="button"
                     onClick={handleCopyCaption}
-                    className="inline-flex items-center justify-center gap-2 min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-medium bg-white dark:bg-[#242424] border border-[#E6E6E2] dark:border-[#323232] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-2 min-h-[46px] px-3.5 py-2.5 rounded-xl text-xs font-medium bg-white dark:bg-[#242424] border border-[#E6E6E2] dark:border-[#323232] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors whitespace-nowrap"
                   >
                     {copiedCaption ? (
                       <>

@@ -23,11 +23,28 @@ export function SaintImageModal({ saint, onClose }: SaintImageModalProps) {
   const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+  const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     setShareFeedback(null);
+    setDownloaded(false);
+    setPreviewDataUrl(null);
     if (!saint || !canvasRef.current) return;
-    renderSaintPosterToCanvas(canvasRef.current, saint).catch(() => {});
+    renderSaintPosterToCanvas(canvasRef.current, saint)
+      .then(() => {
+        if (!cancelled && canvasRef.current) {
+          try {
+            setPreviewDataUrl(canvasRef.current.toDataURL('image/png', 1));
+          } catch {
+            setPreviewDataUrl(null);
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [saint]);
 
   useEffect(() => {
@@ -49,12 +66,13 @@ export function SaintImageModal({ saint, onClose }: SaintImageModalProps) {
     return `santo-do-dia-${saint!.id}-1080x1350.png`;
   }
 
-  function handleDownload() {
+  async function handleDownload() {
     if (!canvasRef.current) return;
-    downloadCanvasPng(canvasRef.current, buildFilename());
+    await downloadCanvasPng(canvasRef.current, buildFilename());
     setDownloaded(true);
-    setShareFeedback('Imagem 4:5 (1080×1350px) do Santo do Dia salva no dispositivo.');
-    window.setTimeout(() => setDownloaded(false), 2200);
+    setShareFeedback(
+      'Imagem salva na pasta Downloads do celular! Dica: no iPhone ou Android, você também pode segurar o dedo sobre a prévia ao lado e tocar em "Salvar na Galeria / Fotos".',
+    );
   }
 
   async function handleShareImage(target: ShareTarget) {
@@ -128,11 +146,23 @@ export function SaintImageModal({ saint, onClose }: SaintImageModalProps) {
                   height={POSTER_HEIGHT}
                   data-testid="saint-poster-canvas"
                   aria-label={`Cartão com imagem e frase de ${saint.name}`}
-                  className="w-full h-full object-contain block"
+                  className={`w-full h-full object-contain block ${previewDataUrl ? 'sr-only' : ''}`}
                 />
+                {previewDataUrl && (
+                  <img
+                    src={previewDataUrl}
+                    alt={`Imagem pronta de ${saint.name} — segure para salvar na galeria`}
+                    className="w-full h-full object-contain block select-none"
+                  />
+                )}
               </div>
+              {previewDataUrl && (
+                <p className="mt-2 text-[11px] text-center text-[#4A5A4B] dark:text-[#9FA9A0] max-w-[330px]">
+                  Toque em <strong>Baixar imagem</strong> ou segure o dedo sobre a imagem para salvar direto na Galeria.
+                </p>
+              )}
               {saint.imageLicense && (
-                <p className="mt-2.5 text-[11px] text-center text-[#5C5C58] dark:text-[#A8A8A4] max-w-[330px]">
+                <p className="mt-1.5 text-[11px] text-center text-[#5C5C58] dark:text-[#A8A8A4] max-w-[330px]">
                   {saint.imageLicense}
                 </p>
               )}
@@ -213,21 +243,25 @@ export function SaintImageModal({ saint, onClose }: SaintImageModalProps) {
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={handleDownload}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 py-2 rounded-xl text-xs font-medium bg-white dark:bg-[#242424] border border-[#E6E6E2] dark:border-[#323232] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors"
+                    className={`inline-flex items-center justify-center gap-2 min-h-[46px] px-3.5 py-2.5 rounded-xl text-sm font-semibold border transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#4CAF50] ${
+                      downloaded
+                        ? 'bg-[#E8F5E9] dark:bg-[#1B331E] border-[#2E7D32] dark:border-[#4CAF50] text-[#1B5E20] dark:text-[#81C784]'
+                        : 'bg-white dark:bg-[#242424] border-[#2E7D32]/50 dark:border-[#4CAF50]/60 text-[#1B5E20] dark:text-[#81C784] hover:bg-[#E8F5E9] dark:hover:bg-[#1E2E20]'
+                    }`}
                   >
                     {downloaded ? (
                       <>
-                        <Check className="w-4 h-4 text-[#2E7D32] dark:text-[#4CAF50]" aria-hidden="true" />
-                        <span>Salva</span>
+                        <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Imagem salva</span>
                       </>
                     ) : (
                       <>
-                        <Download className="w-4 h-4" aria-hidden="true" />
-                        <span>Baixar PNG</span>
+                        <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Baixar imagem</span>
                       </>
                     )}
                   </button>
@@ -235,7 +269,7 @@ export function SaintImageModal({ saint, onClose }: SaintImageModalProps) {
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 py-2 rounded-xl text-xs font-medium bg-white dark:bg-[#242424] border border-[#E6E6E2] dark:border-[#323232] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[46px] px-3 py-2.5 rounded-xl text-xs font-medium bg-white dark:bg-[#242424] border border-[#E6E6E2] dark:border-[#323232] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors"
                   >
                     {copied ? (
                       <>

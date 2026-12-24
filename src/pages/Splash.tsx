@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpen } from 'lucide-react';
+import { BrandBibleCrossMark, OliveBranchDivider } from '../components/SacredIllustrations';
 
 interface SplashProps {
   onComplete: () => void;
@@ -31,16 +31,18 @@ export function Splash({ onComplete, durationMs = 3000 }: SplashProps) {
       }`}
     >
       <div className="max-w-md w-full flex flex-col items-center text-center animate-fade-in">
-        <div className="w-16 h-16 rounded-2xl bg-white dark:bg-[#1E2E20] flex items-center justify-center mb-6 border border-[#6FA572]/45 dark:border-[#4CAF50]/20 shadow-md">
-          <BookOpen className="w-8 h-8 text-[#1E5E24] dark:text-[#4CAF50]" aria-hidden="true" />
+        <div className="w-20 h-20 rounded-3xl bg-white dark:bg-[#1E2E20] flex items-center justify-center mb-5 border border-[#6FA572]/45 dark:border-[#4CAF50]/25 shadow-md">
+          <BrandBibleCrossMark className="w-12 h-12" />
         </div>
 
         <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-balance">
-          Uma palavra de Fé <span aria-hidden="true">📖</span>
+          Uma palavra de Fé
         </h1>
 
+        <OliveBranchDivider className="mt-3 w-36 h-5" />
+
         <p className="mt-3 text-sm sm:text-base text-[#1F3B22] dark:text-[#A8A8A4] max-w-xs leading-relaxed">
-          Escrituras em Português do Brasil para iluminar o seu dia e compartilhar esperança.
+          Bíblia, Evangelho, Orações, Santo Terço e Santo do Dia para iluminar sua caminhada.
         </p>
 
         <div

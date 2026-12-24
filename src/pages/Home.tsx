@@ -5,11 +5,14 @@ import {
   Check,
   Clock,
   Copy,
+  Flame,
   Heart,
   Image as ImageIcon,
+  LayoutGrid,
   Loader2,
   Moon,
   RefreshCw,
+  ScrollText,
   Search,
   Share2,
   Sparkles,
@@ -43,6 +46,18 @@ import { useTheme } from '../hooks/useTheme';
 import { useMobileHistoryNavigation } from '../hooks/useMobileHistoryNavigation';
 import { VerseCard, WhatsAppIcon } from '../components/VerseCard';
 import { SaintOfTheDay } from '../components/SaintOfTheDay';
+import { DailyGospelTab } from '../components/DailyGospelTab';
+import { DailyPrayerTab } from '../components/DailyPrayerTab';
+import { ClassicPrayersTab } from '../components/ClassicPrayersTab';
+import { RosaryTab } from '../components/RosaryTab';
+import {
+  BrandBibleCrossMark,
+  ClassicPrayersIllustration,
+  DailyPrayerIllustration,
+  GospelIllustration,
+  RosaryIllustration,
+  SaintHaloIllustration,
+} from '../components/SacredIllustrations';
 import { ChapterContextModal } from '../components/ChapterContextModal';
 import { VerseImageModal } from '../components/VerseImageModal';
 import { SaintImageModal } from '../components/SaintImageModal';
@@ -99,15 +114,17 @@ export function Home() {
     readStorage<HistoryEntry[]>(HISTORY_KEY, []),
   );
 
-  // Modals
+  // Modals & mobile menu drawer
   const [contextVerse, setContextVerse] = useState<Verse | null>(null);
   const [imageVerse, setImageVerse] = useState<Verse | null>(null);
   const [imageSaint, setImageSaint] = useState<Saint | null>(null);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   const closeAllModals = useCallback(() => {
     setContextVerse(null);
     setImageVerse(null);
     setImageSaint(null);
+    setMobileDrawerOpen(false);
   }, []);
 
   const {
@@ -121,7 +138,7 @@ export function Home() {
     reopenApp,
   } = useMobileHistoryNavigation({
     activeTab,
-    hasOpenModal: Boolean(contextVerse || imageVerse || imageSaint),
+    hasOpenModal: Boolean(contextVerse || imageVerse || imageSaint || mobileDrawerOpen),
     onSetTab: setActiveTab,
     onCloseAllModals: closeAllModals,
   });
@@ -445,14 +462,17 @@ export function Home() {
 
   const dailyIsFavorite = isVerseFavorited(favorites, dailyVerse);
 
-  const navItems: Array<{ id: ActiveTab; label: string; count?: number }> = [
+  const navItems: Array<{ id: ActiveTab; label: string }> = [
     { id: 'inicio', label: 'Início' },
+    { id: 'evangelho', label: 'Evangelho' },
+    { id: 'oracao-do-dia', label: 'Oração do Dia' },
+    { id: 'oracoes-classicas', label: 'Orações' },
+    { id: 'terco', label: 'Terço' },
     { id: 'santo', label: 'Santo do Dia' },
-    { id: 'favoritos', label: 'Favoritos', count: favorites.length },
-    { id: 'historico', label: 'Histórico', count: history.length },
   ];
 
   function switchTab(tab: ActiveTab) {
+    setMobileDrawerOpen(false);
     navigateToTab(tab);
   }
 
@@ -460,8 +480,8 @@ export function Home() {
     return (
       <main className="min-h-screen w-full flex flex-col items-center justify-center px-6 bg-[#90C492] dark:bg-[#121212] text-[#1E1E1E] dark:text-[#FAFAFA]">
         <div className="max-w-md w-full rounded-3xl bg-white dark:bg-[#1C1C1C] border border-[#6FA572]/45 dark:border-[#2C2C2C] shadow-lg p-8 text-center space-y-5">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#E8F5E9] dark:bg-[#1E2E20] border border-[#4CAF50]/25 flex items-center justify-center">
-            <BookOpen className="w-7 h-7 text-[#2E7D32] dark:text-[#4CAF50]" aria-hidden="true" />
+          <div className="w-16 h-16 mx-auto flex items-center justify-center">
+            <BrandBibleCrossMark className="w-14 h-14" />
           </div>
           <div className="space-y-2">
             <h1 className="font-serif text-2xl sm:text-3xl font-semibold">Até breve</h1>
@@ -482,21 +502,22 @@ export function Home() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#90C492] dark:bg-[#121212] text-[#1E1E1E] dark:text-[#FAFAFA] transition-colors duration-200 pb-20 md:pb-0">
-      {/* Top Bar Contract: exactly 3 zones (Brand — Nav Links — Theme Toggle) */}
+    <div className="min-h-screen flex flex-col bg-[#90C492] dark:bg-[#121212] text-[#1E1E1E] dark:text-[#FAFAFA] transition-colors duration-200 pb-20 lg:pb-0">
+      {/* Top Bar Contract: Brand — Primary Nav Links — Utility Actions */}
       <header className="sticky top-0 z-30 bg-white/96 dark:bg-[#121212]/92 backdrop-blur-md border-b border-[#6FA572]/45 dark:border-[#262626] shadow-sm">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4 lg:gap-6">
           <button
             type="button"
             onClick={() => switchTab('inicio')}
-            className="font-serif text-lg sm:text-xl font-semibold tracking-tight text-[#1E1E1E] dark:text-[#FAFAFA] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50] rounded-lg"
+            className="inline-flex items-center gap-2.5 font-serif text-base sm:text-xl font-semibold tracking-tight text-[#1E1E1E] dark:text-[#FAFAFA] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50] rounded-lg"
           >
-            Uma palavra de Fé <span aria-hidden="true">📖</span>
+            <BrandBibleCrossMark className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
+            <span>Uma palavra de Fé</span>
           </button>
 
           <nav
             aria-label="Navegação principal"
-            className="hidden md:flex items-center gap-7 text-sm font-medium"
+            className="hidden lg:flex items-center gap-5 text-sm font-medium"
           >
             {navItems.map((item) => {
               const active = activeTab === item.id;
@@ -513,9 +534,6 @@ export function Home() {
                   }`}
                 >
                   <span>{item.label}</span>
-                  {typeof item.count === 'number' && item.count > 0 && (
-                    <span className="ml-1.5 text-xs tabular-nums opacity-75">({item.count})</span>
-                  )}
                   {active && (
                     <span className="absolute left-0 right-0 -bottom-[13px] h-0.5 bg-[#4CAF50] rounded-full" />
                   )}
@@ -524,22 +542,51 @@ export function Home() {
             })}
           </nav>
 
-          <div className="flex items-center shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => switchTab('favoritos')}
+              aria-label={`Favoritos (${favorites.length})`}
+              aria-current={activeTab === 'favoritos' ? 'page' : undefined}
+              className={`hidden md:inline-flex min-w-[40px] min-h-[40px] px-2.5 rounded-xl items-center justify-center gap-1 text-xs font-medium border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50] ${
+                activeTab === 'favoritos'
+                  ? 'bg-[#E8F5E9] dark:bg-[#1E2E20] border-[#4CAF50]/50 text-[#2E7D32] dark:text-[#66BB6A]'
+                  : 'bg-[#F3F5F1] dark:bg-[#1E1E1E] border-[#C8CFC5] dark:border-[#2E2E2E] text-[#454D45] dark:text-[#C5CCC5] hover:border-[#4CAF50]'
+              }`}
+            >
+              <Heart className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {favorites.length > 0 && <span className="tabular-nums">{favorites.length}</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => switchTab('historico')}
+              aria-label={`Histórico (${history.length})`}
+              aria-current={activeTab === 'historico' ? 'page' : undefined}
+              className={`hidden md:inline-flex min-w-[40px] min-h-[40px] px-2.5 rounded-xl items-center justify-center gap-1 text-xs font-medium border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50] ${
+                activeTab === 'historico'
+                  ? 'bg-[#E8F5E9] dark:bg-[#1E2E20] border-[#4CAF50]/50 text-[#2E7D32] dark:text-[#66BB6A]'
+                  : 'bg-[#F3F5F1] dark:bg-[#1E1E1E] border-[#C8CFC5] dark:border-[#2E2E2E] text-[#454D45] dark:text-[#C5CCC5] hover:border-[#4CAF50]'
+              }`}
+            >
+              <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
+            </button>
+
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? 'Alternar para modo claro' : 'Alternar para modo escuro'}
-              className="min-w-[44px] min-h-[44px] px-3 rounded-xl inline-flex items-center justify-center gap-2 text-xs font-medium bg-[#F3F5F1] dark:bg-[#1E1E1E] border border-[#C8CFC5] dark:border-[#2E2E2E] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+              className="min-w-[40px] min-h-[40px] sm:min-h-[42px] px-2.5 sm:px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs font-medium bg-[#F3F5F1] dark:bg-[#1E1E1E] border border-[#C8CFC5] dark:border-[#2E2E2E] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
             >
               {theme === 'dark' ? (
                 <>
                   <Sun className="w-4 h-4 text-[#81C784]" aria-hidden="true" />
-                  <span className="hidden sm:inline">Modo claro</span>
+                  <span className="hidden xl:inline">Claro</span>
                 </>
               ) : (
                 <>
                   <Moon className="w-4 h-4 text-[#2E7D32]" aria-hidden="true" />
-                  <span className="hidden sm:inline">Modo escuro</span>
+                  <span className="hidden xl:inline">Escuro</span>
                 </>
               )}
             </button>
@@ -683,6 +730,89 @@ export function Home() {
                   <span>{dailyIsFavorite ? 'Favoritado' : 'Favoritar'}</span>
                 </button>
               </div>
+            </section>
+
+            {/* Illustrated Devotional Hub — One-Tap Access to All Devotional Tabs */}
+            <section aria-label="Atalhos devocionais ilustrados" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+              <button
+                type="button"
+                onClick={() => switchTab('evangelho')}
+                className="group text-left rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#6FA572]/45 dark:border-[#2C2C2C] hover:border-[#2E7D32] dark:hover:border-[#4CAF50] shadow-sm p-4 flex flex-col gap-3 transition-all focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+              >
+                <GospelIllustration className="w-12 h-12 group-hover:scale-105 transition-transform" />
+                <div>
+                  <p className="font-serif text-base font-semibold text-[#1E1E1E] dark:text-[#FAFAFA] leading-snug">
+                    Evangelho do Dia
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#5C5C58] dark:text-[#A8A8A4]">
+                    Palavra e reflexão diária
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => switchTab('oracao-do-dia')}
+                className="group text-left rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#6FA572]/45 dark:border-[#2C2C2C] hover:border-[#2E7D32] dark:hover:border-[#4CAF50] shadow-sm p-4 flex flex-col gap-3 transition-all focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+              >
+                <DailyPrayerIllustration className="w-12 h-12 group-hover:scale-105 transition-transform" />
+                <div>
+                  <p className="font-serif text-base font-semibold text-[#1E1E1E] dark:text-[#FAFAFA] leading-snug">
+                    Oração do Dia
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#5C5C58] dark:text-[#A8A8A4]">
+                    Manhã, noite e intenções
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => switchTab('oracoes-classicas')}
+                className="group text-left rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#6FA572]/45 dark:border-[#2C2C2C] hover:border-[#2E7D32] dark:hover:border-[#4CAF50] shadow-sm p-4 flex flex-col gap-3 transition-all focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+              >
+                <ClassicPrayersIllustration className="w-12 h-12 group-hover:scale-105 transition-transform" />
+                <div>
+                  <p className="font-serif text-base font-semibold text-[#1E1E1E] dark:text-[#FAFAFA] leading-snug">
+                    Orações Clássicas
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#5C5C58] dark:text-[#A8A8A4]">
+                    Textos e origens históricas
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => switchTab('terco')}
+                className="group text-left rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#6FA572]/45 dark:border-[#2C2C2C] hover:border-[#2E7D32] dark:hover:border-[#4CAF50] shadow-sm p-4 flex flex-col gap-3 transition-all focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+              >
+                <RosaryIllustration className="w-12 h-12 group-hover:scale-105 transition-transform" />
+                <div>
+                  <p className="font-serif text-base font-semibold text-[#1E1E1E] dark:text-[#FAFAFA] leading-snug">
+                    O Santo Terço
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#5C5C58] dark:text-[#A8A8A4]">
+                    20 mistérios com imagens
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => switchTab('santo')}
+                className="col-span-2 sm:col-span-1 group text-left rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#6FA572]/45 dark:border-[#2C2C2C] hover:border-[#2E7D32] dark:hover:border-[#4CAF50] shadow-sm p-4 flex flex-row sm:flex-col items-center sm:items-start gap-3 transition-all focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+              >
+                <SaintHaloIllustration className="w-12 h-12 shrink-0 group-hover:scale-105 transition-transform" />
+                <div>
+                  <p className="font-serif text-base font-semibold text-[#1E1E1E] dark:text-[#FAFAFA] leading-snug">
+                    Santo do Dia
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#5C5C58] dark:text-[#A8A8A4]">
+                    Calendário e biografia
+                  </p>
+                </div>
+              </button>
             </section>
 
             {/* Search Section */}
@@ -864,15 +994,28 @@ export function Home() {
           </>
         )}
 
+        {activeTab === 'evangelho' && (
+          <DailyGospelTab onOpenVerseImage={handleOpenImageStudio} />
+        )}
+
+        {activeTab === 'oracao-do-dia' && <DailyPrayerTab />}
+
+        {activeTab === 'oracoes-classicas' && <ClassicPrayersTab />}
+
+        {activeTab === 'terco' && <RosaryTab />}
+
         {activeTab === 'santo' && (
           <div className="space-y-6 animate-fade-in">
-            <div>
-              <h1 className="font-serif text-3xl font-semibold text-[#142917] dark:text-[#FAFAFA]">
-                Santo do Dia
-              </h1>
-              <p className="mt-1 text-sm text-[#1F3B22] dark:text-[#A8A8A4]">
-                História, oração e calendário litúrgico atualizado ({todayFormatted.toLowerCase()}), com imagem livre de direitos autorais pronta para compartilhar.
-              </p>
+            <div className="flex items-center gap-4">
+              <SaintHaloIllustration className="w-14 h-14 shrink-0" />
+              <div className="min-w-0">
+                <h1 className="font-serif text-3xl font-semibold text-[#142917] dark:text-[#FAFAFA]">
+                  Santo do Dia
+                </h1>
+                <p className="mt-1 text-sm text-[#1F3B22] dark:text-[#A8A8A4]">
+                  História, oração e calendário litúrgico atualizado ({todayFormatted.toLowerCase()}), com imagem livre de direitos autorais pronta para compartilhar.
+                </p>
+              </div>
             </div>
             <SaintOfTheDay
               saint={selectedSaint}
@@ -1025,16 +1168,16 @@ export function Home() {
         </div>
       </footer>
 
-      {/* Mobile Bottom Navigation Bar (<= 58px height to stay well under 15% mobile sticky cap with header) */}
+      {/* Mobile Bottom Navigation Bar (<= 56px height to stay well under 15% mobile sticky cap with header) */}
       <nav
         aria-label="Navegação móvel"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-white/96 dark:bg-[#161616]/95 backdrop-blur-md border-t border-[#6FA572]/45 dark:border-[#262626] shadow-md grid grid-cols-4"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-white/96 dark:bg-[#161616]/95 backdrop-blur-md border-t border-[#6FA572]/45 dark:border-[#262626] shadow-md grid grid-cols-5"
       >
         <button
           type="button"
           onClick={() => switchTab('inicio')}
           aria-current={activeTab === 'inicio' ? 'page' : undefined}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
             activeTab === 'inicio'
               ? 'text-[#2E7D32] dark:text-[#4CAF50]'
               : 'text-[#5C5C58] dark:text-[#A8A8A4]'
@@ -1046,46 +1189,133 @@ export function Home() {
 
         <button
           type="button"
-          onClick={() => switchTab('santo')}
-          aria-current={activeTab === 'santo' ? 'page' : undefined}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-            activeTab === 'santo'
+          onClick={() => switchTab('evangelho')}
+          aria-current={activeTab === 'evangelho' ? 'page' : undefined}
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
+            activeTab === 'evangelho'
+              ? 'text-[#2E7D32] dark:text-[#4CAF50]'
+              : 'text-[#5C5C58] dark:text-[#A8A8A4]'
+          }`}
+        >
+          <BookOpenText className="w-4 h-4" aria-hidden="true" />
+          <span>Evangelho</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => switchTab('terco')}
+          aria-current={activeTab === 'terco' ? 'page' : undefined}
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
+            activeTab === 'terco'
               ? 'text-[#2E7D32] dark:text-[#4CAF50]'
               : 'text-[#5C5C58] dark:text-[#A8A8A4]'
           }`}
         >
           <Sparkles className="w-4 h-4" aria-hidden="true" />
-          <span>Santo</span>
+          <span>Terço</span>
         </button>
 
         <button
           type="button"
-          onClick={() => switchTab('favoritos')}
-          aria-current={activeTab === 'favoritos' ? 'page' : undefined}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-            activeTab === 'favoritos'
+          onClick={() => switchTab('oracao-do-dia')}
+          aria-current={activeTab === 'oracao-do-dia' ? 'page' : undefined}
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
+            activeTab === 'oracao-do-dia'
               ? 'text-[#2E7D32] dark:text-[#4CAF50]'
               : 'text-[#5C5C58] dark:text-[#A8A8A4]'
           }`}
         >
-          <Heart className="w-4 h-4" aria-hidden="true" />
-          <span>Favoritos</span>
+          <Flame className="w-4 h-4" aria-hidden="true" />
+          <span>Oração</span>
         </button>
 
         <button
           type="button"
-          onClick={() => switchTab('historico')}
-          aria-current={activeTab === 'historico' ? 'page' : undefined}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+          onClick={() => setMobileDrawerOpen((prev) => !prev)}
+          aria-expanded={mobileDrawerOpen}
+          aria-label="Mais seções do aplicativo"
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
+            mobileDrawerOpen ||
+            activeTab === 'oracoes-classicas' ||
+            activeTab === 'santo' ||
+            activeTab === 'favoritos' ||
             activeTab === 'historico'
               ? 'text-[#2E7D32] dark:text-[#4CAF50]'
               : 'text-[#5C5C58] dark:text-[#A8A8A4]'
           }`}
         >
-          <Clock className="w-4 h-4" aria-hidden="true" />
-          <span>Histórico</span>
+          <LayoutGrid className="w-4 h-4" aria-hidden="true" />
+          <span>Mais</span>
         </button>
       </nav>
+
+      {/* Mobile Slide-Up Devotional Drawer Sheet */}
+      {mobileDrawerOpen && (
+        <div
+          className="lg:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-xs flex items-end animate-fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mais seções devocionais"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileDrawerOpen(false);
+          }}
+        >
+          <div className="w-full rounded-t-3xl bg-white dark:bg-[#1A1A1A] border-t border-[#6FA572]/40 dark:border-[#2E2E2E] p-5 pb-20 space-y-4 shadow-2xl">
+            <div className="w-10 h-1 rounded-full bg-[#D0DAD0] dark:bg-[#383838] mx-auto" />
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif text-lg font-semibold text-[#1E1E1E] dark:text-[#FAFAFA]">
+                Mais seções
+              </h2>
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(false)}
+                aria-label="Fechar menu"
+                className="w-10 h-10 rounded-xl flex items-center justify-center text-[#5C5C58] dark:text-[#A8A8A4]"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => switchTab('oracoes-classicas')}
+                className="flex items-center gap-3 min-h-[56px] p-3.5 rounded-2xl bg-[#F4F9F4] dark:bg-[#232A24] text-left text-xs font-semibold text-[#1E1E1E] dark:text-[#FAFAFA]"
+              >
+                <ScrollText className="w-5 h-5 text-[#2E7D32] dark:text-[#66BB6A] shrink-0" aria-hidden="true" />
+                <span>Orações Clássicas</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => switchTab('santo')}
+                className="flex items-center gap-3 min-h-[56px] p-3.5 rounded-2xl bg-[#F4F9F4] dark:bg-[#232A24] text-left text-xs font-semibold text-[#1E1E1E] dark:text-[#FAFAFA]"
+              >
+                <Sparkles className="w-5 h-5 text-[#2E7D32] dark:text-[#66BB6A] shrink-0" aria-hidden="true" />
+                <span>Santo do Dia</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => switchTab('favoritos')}
+                className="flex items-center gap-3 min-h-[56px] p-3.5 rounded-2xl bg-[#F4F9F4] dark:bg-[#232A24] text-left text-xs font-semibold text-[#1E1E1E] dark:text-[#FAFAFA]"
+              >
+                <Heart className="w-5 h-5 text-[#2E7D32] dark:text-[#66BB6A] shrink-0" aria-hidden="true" />
+                <span>Favoritos ({favorites.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => switchTab('historico')}
+                className="flex items-center gap-3 min-h-[56px] p-3.5 rounded-2xl bg-[#F4F9F4] dark:bg-[#232A24] text-left text-xs font-semibold text-[#1E1E1E] dark:text-[#FAFAFA]"
+              >
+                <Clock className="w-5 h-5 text-[#2E7D32] dark:text-[#66BB6A] shrink-0" aria-hidden="true" />
+                <span>Histórico ({history.length})</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modals */}
       <ChapterContextModal verse={contextVerse} onClose={handleCloseContext} />

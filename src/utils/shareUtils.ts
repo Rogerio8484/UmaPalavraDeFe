@@ -54,11 +54,48 @@ export function canvasToPngFile(
   });
 }
 
-export function downloadCanvasPng(canvas: HTMLCanvasElement, filename: string): void {
-  const link = document.createElement('a');
-  link.download = filename;
-  link.href = canvas.toDataURL('image/png', 1);
-  link.click();
+export function downloadCanvasPng(
+  canvas: HTMLCanvasElement,
+  filename: string,
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    const triggerAnchor = (href: string, revokeAfter: boolean) => {
+      try {
+        const link = document.createElement('a');
+        link.href = href;
+        link.download = filename;
+        link.rel = 'noopener';
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        window.setTimeout(() => {
+          document.body.removeChild(link);
+          if (revokeAfter) URL.revokeObjectURL(href);
+        }, 1200);
+        resolve(true);
+      } catch {
+        resolve(false);
+      }
+    };
+
+    if (typeof canvas.toBlob === 'function') {
+      canvas.toBlob(
+        (blob) => {
+          if (blob) {
+            const url = URL.createObjectURL(blob);
+            triggerAnchor(url, true);
+            return;
+          }
+          triggerAnchor(canvas.toDataURL('image/png', 1), false);
+        },
+        'image/png',
+        1,
+      );
+      return;
+    }
+
+    triggerAnchor(canvas.toDataURL('image/png', 1), false);
+  });
 }
 
 export function supportsNativeFileShare(): boolean {
