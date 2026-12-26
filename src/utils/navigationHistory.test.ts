@@ -113,13 +113,27 @@ test('supports forward arrow navigation from exit prompt back into Home tab', ()
   });
 });
 
-test('validates and walks back across the new devotional tabs (evangelho, oracao-do-dia, oracoes-classicas, terco)', () => {
-  assert.equal(isAppHistoryState(createTabHistoryState('evangelho', 2)), true);
-  assert.equal(isAppHistoryState(createTabHistoryState('oracao-do-dia', 3)), true);
-  assert.equal(isAppHistoryState(createTabHistoryState('oracoes-classicas', 4)), true);
-  assert.equal(isAppHistoryState(createTabHistoryState('terco', 5)), true);
+test('validates and walks back across the devotional tabs (devocional, evangelho, oracao-do-dia, oracoes-classicas, terco)', () => {
+  assert.equal(isAppHistoryState(createTabHistoryState('devocional', 2)), true);
+  assert.equal(isAppHistoryState(createTabHistoryState('evangelho', 3)), true);
+  assert.equal(isAppHistoryState(createTabHistoryState('oracao-do-dia', 4)), true);
+  assert.equal(isAppHistoryState(createTabHistoryState('oracoes-classicas', 5)), true);
+  assert.equal(isAppHistoryState(createTabHistoryState('terco', 6)), true);
 
-  const fromTercoToEvangelho = resolvePopStateTransition(createTabHistoryState('evangelho', 2), {
+  const fromDevocionalToHome = resolvePopStateTransition(createTabHistoryState('inicio', 1), {
+    activeTab: 'devocional',
+    hasOpenModal: false,
+    showExitPrompt: false,
+  });
+  assert.deepEqual(fromDevocionalToHome, {
+    type: 'navigate-tab',
+    tab: 'inicio',
+    depth: 1,
+    closeModals: true,
+    closeExitPrompt: true,
+  });
+
+  const fromTercoToEvangelho = resolvePopStateTransition(createTabHistoryState('evangelho', 3), {
     activeTab: 'terco',
     hasOpenModal: false,
     showExitPrompt: false,
@@ -127,7 +141,7 @@ test('validates and walks back across the new devotional tabs (evangelho, oracao
   assert.deepEqual(fromTercoToEvangelho, {
     type: 'navigate-tab',
     tab: 'evangelho',
-    depth: 2,
+    depth: 3,
     closeModals: true,
     closeExitPrompt: true,
   });

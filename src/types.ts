@@ -154,8 +154,37 @@ export interface HistoryEntry {
 
 export type PosterStyle = 'editorial' | 'centered' | 'minimal';
 
+export type DailyDevotionalTheme =
+  | 'dia'
+  | 'paz'
+  | 'confianca'
+  | 'gratidao'
+  | 'forca'
+  | 'familia'
+  | 'perseveranca';
+
+export interface DailyDevotional {
+  id: string;
+  title: string;
+  subtitle: string;
+  theme: Exclude<DailyDevotionalTheme, 'dia'>;
+  themeLabel: string;
+  readingTimeLabel: string;
+  book: string;
+  chapter: number;
+  verse: number;
+  reference: string;
+  verseText: string;
+  translation: string;
+  paragraphs: string[];
+  reflectionQuestions: string[];
+  practicalStep: string;
+  closingPrayer: string;
+}
+
 export type ActiveTab =
   | 'inicio'
+  | 'devocional'
   | 'evangelho'
   | 'oracao-do-dia'
   | 'oracoes-classicas'

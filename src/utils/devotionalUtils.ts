@@ -1,6 +1,8 @@
 import type {
   ClassicPrayer,
   ClassicPrayerCategory,
+  DailyDevotional,
+  DailyDevotionalTheme,
   RosaryMysterySetId,
 } from '../types';
 import { normalizeSearchText } from './bibleUtils';
@@ -136,4 +138,79 @@ export function filterClassicPrayers(
     );
     return haystack.includes(norm);
   });
+}
+
+export function selectDailyDevotional(
+  devotionals: DailyDevotional[],
+  date: Date,
+  theme: DailyDevotionalTheme,
+): DailyDevotional {
+  const pool =
+    theme === 'dia' ? devotionals : devotionals.filter((item) => item.theme === theme);
+  const safePool = pool.length > 0 ? pool : devotionals;
+  const index = getDeterministicDateIndex(date, safePool.length);
+  return safePool[index] ?? safePool[0];
+}
+
+export function toggleCompletedDateKey(dates: string[], dateKey: string): string[] {
+  const normalized = Array.from(new Set(dates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))));
+  const exists = normalized.includes(dateKey);
+  const next = exists ? normalized.filter((k) => k !== dateKey) : [dateKey, ...normalized];
+  return next.sort((a, b) => b.localeCompare(a)).slice(0, 120);
+}
+
+export function calculateConsecutiveStreak(
+  completedDateKeys: string[],
+  referenceDate: Date,
+): number {
+  const set = new Set(completedDateKeys.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)));
+  if (set.size === 0) return 0;
+
+  const cursor = new Date(
+    referenceDate.getFullYear(),
+    referenceDate.getMonth(),
+    referenceDate.getDate(),
+  );
+
+  // If today isn't completed yet, allow active streak starting from yesterday
+  if (!set.has(getDateStorageKey(cursor))) {
+    cursor.setDate(cursor.getDate() - 1);
+    if (!set.has(getDateStorageKey(cursor))) {
+      return 0;
+    }
+  }
+
+  let streak = 0;
+  while (set.has(getDateStorageKey(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+export function formatDevotionalShareText(
+  devotional: DailyDevotional,
+  dateLabel: string,
+): string {
+  const questions = devotional.reflectionQuestions
+    .map((q, idx) => `${idx + 1}. ${q}`)
+    .join('\n');
+
+  return [
+    `🌿 *Devocional do Dia — ${dateLabel}*`,
+    `*${devotional.title}*`,
+    `_${devotional.subtitle}_`,
+    '',
+    `“${devotional.verseText}” — *${devotional.reference}*`,
+    '',
+    ...devotional.paragraphs,
+    '',
+    `✨ *Para refletir hoje:*\n${questions}`,
+    '',
+    `🧭 *Propósito do dia:* ${devotional.practicalStep}`,
+    '',
+    `🙏 *Oração:* ${devotional.closingPrayer}`,
+    '',
+    '— _Uma palavra de Fé_',
+  ].join('\n');
 }

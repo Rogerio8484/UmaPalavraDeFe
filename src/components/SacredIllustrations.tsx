@@ -67,6 +67,59 @@ export function OliveBranchDivider({ className = 'w-40 h-6' }: IconProps) {
   );
 }
 
+/** Illustrated Sacred Medallion for Devocional do Dia (Sunrise light over open journal & olive leaf) */
+export function DailyDevotionalIllustration({ className = 'w-14 h-14' }: IconProps) {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
+      <circle cx="32" cy="32" r="30" className="fill-[#EEF6EC] dark:fill-[#1A291C]" />
+      <circle
+        cx="32"
+        cy="32"
+        r="25.5"
+        className="stroke-[#C69B3B]/35 dark:stroke-[#E5C168]/30"
+        strokeWidth="1.2"
+      />
+      {/* Warm morning sun rising */}
+      <path
+        d="M22 30C22 24.5 26.5 20 32 20C37.5 20 42 24.5 42 30"
+        className="fill-[#F6DF9F]/70 dark:fill-[#D4A73F]/30 stroke-[#C69B3B] dark:stroke-[#E5C168]"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M32 12V16M21 16L23.5 18.5M43 16L40.5 18.5M15.5 25H19M45 25H48.5"
+        className="stroke-[#C69B3B] dark:stroke-[#E5C168]"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      {/* Open devotional pages */}
+      <path
+        d="M15 32.5C15 30.8 16.4 29.5 18.2 29.5H27.5C30 29.5 32 31.3 32 33.8V47.5C32 45.8 30.2 44.6 28 44.6H18C16.3 44.6 15 43.3 15 41.6V32.5Z"
+        className="fill-white dark:fill-[#141F15] stroke-[#1E5E24] dark:stroke-[#66BB6A]"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M49 32.5C49 30.8 47.6 29.5 45.8 29.5H36.5C34 29.5 32 31.3 32 33.8V47.5C32 45.8 33.8 44.6 36 44.6H46C47.7 44.6 49 43.3 49 41.6V32.5Z"
+        className="fill-white dark:fill-[#141F15] stroke-[#1E5E24] dark:stroke-[#66BB6A]"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      {/* Page text lines & botanical leaf accent */}
+      <path
+        d="M19.5 35.5H27.5M19.5 39.5H25.5M36.5 35.5H44.5M36.5 39.5H42.5"
+        className="stroke-[#2E7D32]/50 dark:stroke-[#81C784]/55"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M32 47.5C32 43.5 35 41 38.5 40.5C37.8 44 35.4 46.8 32 47.5Z"
+        className="fill-[#4CAF50]/65 dark:fill-[#66BB6A]/70"
+      />
+    </svg>
+  );
+}
+
 /** Illustrated Sacred Medallion for Evangelho do Dia */
 export function GospelIllustration({ className = 'w-14 h-14' }: IconProps) {
   return (

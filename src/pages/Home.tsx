@@ -17,6 +17,7 @@ import {
   Share2,
   Sparkles,
   Sun,
+  Sunrise,
   Trash2,
   X,
 } from 'lucide-react';
@@ -46,6 +47,7 @@ import { useTheme } from '../hooks/useTheme';
 import { useMobileHistoryNavigation } from '../hooks/useMobileHistoryNavigation';
 import { VerseCard, WhatsAppIcon } from '../components/VerseCard';
 import { SaintOfTheDay } from '../components/SaintOfTheDay';
+import { DailyDevotionalTab } from '../components/DailyDevotionalTab';
 import { DailyGospelTab } from '../components/DailyGospelTab';
 import { DailyPrayerTab } from '../components/DailyPrayerTab';
 import { ClassicPrayersTab } from '../components/ClassicPrayersTab';
@@ -53,6 +55,7 @@ import { RosaryTab } from '../components/RosaryTab';
 import {
   BrandBibleCrossMark,
   ClassicPrayersIllustration,
+  DailyDevotionalIllustration,
   DailyPrayerIllustration,
   GospelIllustration,
   RosaryIllustration,
@@ -464,6 +467,7 @@ export function Home() {
 
   const navItems: Array<{ id: ActiveTab; label: string }> = [
     { id: 'inicio', label: 'Início' },
+    { id: 'devocional', label: 'Devocional' },
     { id: 'evangelho', label: 'Evangelho' },
     { id: 'oracao-do-dia', label: 'Oração do Dia' },
     { id: 'oracoes-classicas', label: 'Orações' },
@@ -517,7 +521,7 @@ export function Home() {
 
           <nav
             aria-label="Navegação principal"
-            className="hidden lg:flex items-center gap-5 text-sm font-medium"
+            className="hidden lg:flex items-center gap-3.5 xl:gap-5 text-[13px] xl:text-sm font-medium"
           >
             {navItems.map((item) => {
               const active = activeTab === item.id;
@@ -732,8 +736,24 @@ export function Home() {
               </div>
             </section>
 
-            {/* Illustrated Devotional Hub — One-Tap Access to All Devotional Tabs */}
-            <section aria-label="Atalhos devocionais ilustrados" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+            {/* Illustrated Devotional Hub — Symmetric 6-Card One-Tap Access */}
+            <section aria-label="Atalhos devocionais ilustrados" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+              <button
+                type="button"
+                onClick={() => switchTab('devocional')}
+                className="group text-left rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#6FA572]/45 dark:border-[#2C2C2C] hover:border-[#2E7D32] dark:hover:border-[#4CAF50] shadow-sm p-4 flex flex-col gap-3 transition-all focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+              >
+                <DailyDevotionalIllustration className="w-12 h-12 group-hover:scale-105 transition-transform" />
+                <div>
+                  <p className="font-serif text-base font-semibold text-[#1E1E1E] dark:text-[#FAFAFA] leading-snug">
+                    Devocional do Dia
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#5C5C58] dark:text-[#A8A8A4]">
+                    Reflexão, propósito e oração
+                  </p>
+                </div>
+              </button>
+
               <button
                 type="button"
                 onClick={() => switchTab('evangelho')}
@@ -801,7 +821,7 @@ export function Home() {
               <button
                 type="button"
                 onClick={() => switchTab('santo')}
-                className="col-span-2 sm:col-span-1 group text-left rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#6FA572]/45 dark:border-[#2C2C2C] hover:border-[#2E7D32] dark:hover:border-[#4CAF50] shadow-sm p-4 flex flex-row sm:flex-col items-center sm:items-start gap-3 transition-all focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+                className="group text-left rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#6FA572]/45 dark:border-[#2C2C2C] hover:border-[#2E7D32] dark:hover:border-[#4CAF50] shadow-sm p-4 flex flex-col gap-3 transition-all focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
               >
                 <SaintHaloIllustration className="w-12 h-12 shrink-0 group-hover:scale-105 transition-transform" />
                 <div>
@@ -992,6 +1012,13 @@ export function Home() {
               onExploreMore={() => switchTab('santo')}
             />
           </>
+        )}
+
+        {activeTab === 'devocional' && (
+          <DailyDevotionalTab
+            onOpenVerseContext={handleOpenContext}
+            onOpenVerseImage={handleOpenImageStudio}
+          />
         )}
 
         {activeTab === 'evangelho' && (
@@ -1189,6 +1216,20 @@ export function Home() {
 
         <button
           type="button"
+          onClick={() => switchTab('devocional')}
+          aria-current={activeTab === 'devocional' ? 'page' : undefined}
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
+            activeTab === 'devocional'
+              ? 'text-[#2E7D32] dark:text-[#4CAF50]'
+              : 'text-[#5C5C58] dark:text-[#A8A8A4]'
+          }`}
+        >
+          <Sunrise className="w-4 h-4" aria-hidden="true" />
+          <span>Devocional</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => switchTab('evangelho')}
           aria-current={activeTab === 'evangelho' ? 'page' : undefined}
           className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
@@ -1217,25 +1258,12 @@ export function Home() {
 
         <button
           type="button"
-          onClick={() => switchTab('oracao-do-dia')}
-          aria-current={activeTab === 'oracao-do-dia' ? 'page' : undefined}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-            activeTab === 'oracao-do-dia'
-              ? 'text-[#2E7D32] dark:text-[#4CAF50]'
-              : 'text-[#5C5C58] dark:text-[#A8A8A4]'
-          }`}
-        >
-          <Flame className="w-4 h-4" aria-hidden="true" />
-          <span>Oração</span>
-        </button>
-
-        <button
-          type="button"
           onClick={() => setMobileDrawerOpen((prev) => !prev)}
           aria-expanded={mobileDrawerOpen}
           aria-label="Mais seções do aplicativo"
           className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
             mobileDrawerOpen ||
+            activeTab === 'oracao-do-dia' ||
             activeTab === 'oracoes-classicas' ||
             activeTab === 'santo' ||
             activeTab === 'favoritos' ||
@@ -1277,6 +1305,15 @@ export function Home() {
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => switchTab('oracao-do-dia')}
+                className="col-span-2 flex items-center gap-3 min-h-[56px] p-3.5 rounded-2xl bg-[#F4F9F4] dark:bg-[#232A24] text-left text-xs font-semibold text-[#1E1E1E] dark:text-[#FAFAFA]"
+              >
+                <Flame className="w-5 h-5 text-[#2E7D32] dark:text-[#66BB6A] shrink-0" aria-hidden="true" />
+                <span>Oração do Dia</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => switchTab('oracoes-classicas')}

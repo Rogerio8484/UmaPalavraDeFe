@@ -2,14 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   advanceRosaryStep,
+  calculateConsecutiveStreak,
   filterClassicPrayers,
+  formatDevotionalShareText,
   getLiturgicalSeasonLabel,
   getRosaryBeadLabel,
   getRosaryCompletionPercent,
   getRosaryMysterySetForDate,
   retreatRosaryStep,
+  selectDailyDevotional,
+  toggleCompletedDateKey,
   type RosaryStepState,
 } from './devotionalUtils';
+import { DAILY_DEVOTIONALS_DATA } from '../data/dailyDevotionalsData';
 import type { ClassicPrayer } from '../types';
 
 test('getRosaryMysterySetForDate maps every day of the week to traditional Catholic mysteries', () => {
@@ -92,4 +97,55 @@ test('filterClassicPrayers filters accent-insensitively by category, title, and 
   assert.equal(filterClassicPrayers(sample, 'marianas', '').length, 1);
   assert.equal(filterClassicPrayers(sample, 'todas', 'leao xiii')[0]?.id, 'sao-miguel');
   assert.equal(filterClassicPrayers(sample, 'todas', 'efeso')[0]?.id, 'ave-maria');
+});
+
+test('selectDailyDevotional rotates deterministically by date and respects theme filters', () => {
+  const dayOne = selectDailyDevotional(DAILY_DEVOTIONALS_DATA, new Date(2026, 11, 25), 'dia');
+  const dayOneRepeat = selectDailyDevotional(DAILY_DEVOTIONALS_DATA, new Date(2026, 11, 25), 'dia');
+  const dayTwo = selectDailyDevotional(DAILY_DEVOTIONALS_DATA, new Date(2026, 11, 26), 'dia');
+
+  assert.equal(dayOne.id, dayOneRepeat.id);
+  assert.notEqual(dayOne.id, dayTwo.id);
+
+  const pazDevotional = selectDailyDevotional(
+    DAILY_DEVOTIONALS_DATA,
+    new Date(2026, 11, 25),
+    'paz',
+  );
+  assert.equal(pazDevotional.theme, 'paz');
+
+  const familiaDevotional = selectDailyDevotional(
+    DAILY_DEVOTIONALS_DATA,
+    new Date(2026, 11, 25),
+    'familia',
+  );
+  assert.equal(familiaDevotional.theme, 'familia');
+});
+
+test('toggleCompletedDateKey and calculateConsecutiveStreak track devotional completion accurately', () => {
+  let keys: string[] = [];
+  keys = toggleCompletedDateKey(keys, '2026-12-25');
+  assert.deepEqual(keys, ['2026-12-25']);
+
+  keys = toggleCompletedDateKey(keys, '2026-12-24');
+  keys = toggleCompletedDateKey(keys, '2026-12-23');
+  assert.deepEqual(keys, ['2026-12-25', '2026-12-24', '2026-12-23']);
+  assert.equal(calculateConsecutiveStreak(keys, new Date(2026, 11, 25)), 3);
+
+  // Removing today still preserves the active streak ending yesterday (2 days)
+  keys = toggleCompletedDateKey(keys, '2026-12-25');
+  assert.equal(calculateConsecutiveStreak(keys, new Date(2026, 11, 25)), 2);
+
+  // Gap of two days resets streak to 0
+  assert.equal(calculateConsecutiveStreak(['2026-12-20'], new Date(2026, 11, 25)), 0);
+});
+
+test('formatDevotionalShareText includes title, Scripture reference, reflection questions, purpose, and prayer', () => {
+  const sample = DAILY_DEVOTIONALS_DATA[0];
+  const formatted = formatDevotionalShareText(sample, '25 de dezembro de 2026');
+  assert.ok(formatted.includes(sample.title));
+  assert.ok(formatted.includes(sample.reference));
+  assert.ok(formatted.includes(sample.practicalStep));
+  assert.ok(formatted.includes(sample.closingPrayer));
+  assert.ok(formatted.includes('Uma palavra de Fé'));
 });

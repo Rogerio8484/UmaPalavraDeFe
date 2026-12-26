@@ -50,6 +50,7 @@ export type PopStateDecision =
 
 const VALID_TABS: ReadonlySet<string> = new Set<ActiveTab>([
   'inicio',
+  'devocional',
   'evangelho',
   'oracao-do-dia',
   'oracoes-classicas',
