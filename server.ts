@@ -1,12 +1,29 @@
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import {
+  ExternalImageStore,
+  isValidExternalImageToken,
+  parsePngDataUrl,
+  renderExpiredImageHtml,
+  renderExternalImageViewerHtml,
+} from './src/utils/externalImageStore.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-app.use(express.json({ limit: '1mb' }));
+const defaultJsonParser = express.json({ limit: '1mb' });
+const externalImageJsonParser = express.json({ limit: '8mb' });
+app.use((req, res, next) => {
+  if (req.path === '/api/external-images') {
+    externalImageJsonParser(req, res, next);
+    return;
+  }
+  defaultJsonParser(req, res, next);
+});
+
+const externalImageStore = new ExternalImageStore();
 
 // Complete 66-book mapping from Portuguese (normalized) to USFM 3-letter codes for Bíblia Livre (por_blj)
 const PT_BOOK_TO_USFM: Record<string, { code: string; name: string }> = {
@@ -1871,6 +1888,77 @@ app.post('/api/verse-image', async (req, res) => {
   };
   imageCache.set(cacheKey, payload);
   res.json(payload);
+});
+
+// ---------------------------------------------------------------------------
+// 5. TEMPORARY EXTERNAL IMAGE HOSTING (OPEN GENERATED POSTER IN DEFAULT BROWSER)
+// ---------------------------------------------------------------------------
+app.post('/api/external-images', (req, res) => {
+  const buffer = parsePngDataUrl(req.body?.dataUrl);
+  if (!buffer) {
+    res.status(400).json({ error: 'Imagem PNG inválida ou acima do limite permitido (6 MB).' });
+    return;
+  }
+
+  const entry = externalImageStore.save(buffer, {
+    filename: typeof req.body?.filename === 'string' ? req.body.filename : undefined,
+    title: typeof req.body?.title === 'string' ? req.body.title : undefined,
+  });
+
+  const encodedFilename = encodeURIComponent(entry.filename);
+  const imagePath = `/api/external-images/${entry.token}/${encodedFilename}`;
+  res.json({
+    token: entry.token,
+    filename: entry.filename,
+    viewPath: `/abrir-imagem/${entry.token}`,
+    imagePath,
+    downloadPath: `${imagePath}?download=1`,
+  });
+});
+
+app.get('/api/external-images/:token/:filename', (req, res) => {
+  const { token } = req.params;
+  if (!isValidExternalImageToken(token)) {
+    res.status(404).type('text/plain').send('Imagem não encontrada.');
+    return;
+  }
+
+  const entry = externalImageStore.get(token);
+  if (!entry) {
+    res.status(404).type('text/plain').send('Imagem expirada ou não encontrada.');
+    return;
+  }
+
+  const forceDownload = req.query.download === '1';
+  const disposition = forceDownload
+    ? `attachment; filename="${entry.filename}"`
+    : `inline; filename="${entry.filename}"`;
+
+  res.setHeader('Content-Type', 'image/png');
+  res.setHeader('Content-Disposition', disposition);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'");
+  res.setHeader('Cache-Control', 'private, max-age=1800');
+  res.send(entry.buffer);
+});
+
+app.get('/abrir-imagem/:token', (req, res) => {
+  const { token } = req.params;
+  const entry = isValidExternalImageToken(token) ? externalImageStore.get(token) : null;
+
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+  );
+
+  if (!entry) {
+    res.status(404).type('text/html; charset=utf-8').send(renderExpiredImageHtml());
+    return;
+  }
+
+  res.status(200).type('text/html; charset=utf-8').send(renderExternalImageViewerHtml(entry));
 });
 
 async function startServer() {

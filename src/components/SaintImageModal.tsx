@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Download, Instagram, Share2, X } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, Instagram, Loader2, Share2, X } from 'lucide-react';
 import type { Saint } from '../types';
 import { POSTER_HEIGHT, POSTER_WIDTH, renderSaintPosterToCanvas } from '../utils/posterCanvas';
 import { buildSaintWhatsAppUrl } from '../utils/bibleUtils';
@@ -10,6 +10,12 @@ import {
   shareCanvasImageToApps,
   type ShareTarget,
 } from '../utils/shareUtils';
+import {
+  isAndroidWebView,
+  notifyKodularWebView,
+  publishCanvasForExternalBrowser,
+  type ExternalImageLinks,
+} from '../utils/externalImageLink';
 import { FacebookIcon, WhatsAppIcon } from './VerseCard';
 
 interface SaintImageModalProps {
@@ -24,24 +30,51 @@ export function SaintImageModal({ saint, onClose }: SaintImageModalProps) {
   const [sharing, setSharing] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
+  const [externalLinks, setExternalLinks] = useState<ExternalImageLinks | null>(null);
+  const [preparingExternal, setPreparingExternal] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setShareFeedback(null);
     setDownloaded(false);
     setPreviewDataUrl(null);
+    setExternalLinks(null);
     if (!saint || !canvasRef.current) return;
+    setPreparingExternal(true);
+    const filename = `santo-do-dia-${saint.id}-1080x1350.png`;
+
     renderSaintPosterToCanvas(canvasRef.current, saint)
-      .then(() => {
-        if (!cancelled && canvasRef.current) {
-          try {
-            setPreviewDataUrl(canvasRef.current.toDataURL('image/png', 1));
-          } catch {
-            setPreviewDataUrl(null);
+      .then(async () => {
+        if (cancelled || !canvasRef.current) return;
+        try {
+          setPreviewDataUrl(canvasRef.current.toDataURL('image/png', 1));
+        } catch {
+          setPreviewDataUrl(null);
+        }
+        try {
+          const links = await publishCanvasForExternalBrowser({
+            canvas: canvasRef.current,
+            filename,
+            title: `Santo do Dia — ${saint.name}`,
+          });
+          if (!cancelled) {
+            setExternalLinks(links);
+          }
+        } catch {
+          if (!cancelled) {
+            setExternalLinks(null);
+          }
+        } finally {
+          if (!cancelled) {
+            setPreparingExternal(false);
           }
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) {
+          setPreparingExternal(false);
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -101,6 +134,31 @@ export function SaintImageModal({ saint, onClose }: SaintImageModalProps) {
     setShareFeedback('Frase copiada para colar no Instagram, Status ou Facebook.');
     window.setTimeout(() => setCopied(false), 2000);
   }
+
+  async function handleRetryExternalLink() {
+    if (!canvasRef.current || !saint || preparingExternal) return;
+    setPreparingExternal(true);
+    try {
+      const links = await publishCanvasForExternalBrowser({
+        canvas: canvasRef.current,
+        filename: buildFilename(),
+        title: `Santo do Dia — ${saint.name}`,
+      });
+      setExternalLinks(links);
+      setShareFeedback('Link externo pronto! Toque novamente em "Abrir imagem no navegador".');
+    } catch (err) {
+      setShareFeedback(
+        err instanceof Error ? err.message : 'Não foi possível gerar o link para o navegador.',
+      );
+    } finally {
+      setPreparingExternal(false);
+    }
+  }
+
+  const showAndroidIntentFallback =
+    Boolean(externalLinks?.androidIntentUrl) &&
+    typeof navigator !== 'undefined' &&
+    isAndroidWebView(navigator.userAgent);
 
   return (
     <div
@@ -283,6 +341,56 @@ export function SaintImageModal({ saint, onClose }: SaintImageModalProps) {
                       </>
                     )}
                   </button>
+                </div>
+
+                {/* Open generated image in an independent tab in the phone's default browser */}
+                <div className="space-y-1.5">
+                  {externalLinks ? (
+                    <a
+                      href={externalLinks.httpsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer external"
+                      onClick={() => {
+                        notifyKodularWebView(externalLinks.httpsUrl);
+                        setShareFeedback(
+                          'Abrindo a imagem em uma nova guia no navegador padrão do celular para você baixar com facilidade.',
+                        );
+                      }}
+                      className="w-full inline-flex items-center justify-center gap-2 min-h-[46px] px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#1E1E1E] dark:bg-[#FAFAFA] text-white dark:text-[#141414] hover:bg-[#333333] dark:hover:bg-[#E6E6E2] transition-colors focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+                    >
+                      <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Abrir imagem no navegador</span>
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={preparingExternal}
+                      onClick={handleRetryExternalLink}
+                      className="w-full inline-flex items-center justify-center gap-2 min-h-[46px] px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#1E1E1E] dark:bg-[#FAFAFA] text-white dark:text-[#141414] hover:bg-[#333333] dark:hover:bg-[#E6E6E2] transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+                    >
+                      {preparingExternal ? (
+                        <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>
+                        {preparingExternal
+                          ? 'Preparando link para o navegador…'
+                          : 'Abrir imagem no navegador'}
+                      </span>
+                    </button>
+                  )}
+                  <p className="text-[11px] text-[#5C5C58] dark:text-[#A8A8A4] leading-relaxed">
+                    Abre a imagem fora do app em uma nova guia independente do navegador do celular para baixar sem bloqueios.
+                  </p>
+                  {showAndroidIntentFallback && externalLinks?.androidIntentUrl && (
+                    <a
+                      href={externalLinks.androidIntentUrl}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2E7D32] dark:text-[#66BB6A] underline underline-offset-4"
+                    >
+                      Forçar abertura direta no navegador padrão (Android)
+                    </a>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5C5C58] dark:text-[#A8A8A4] pt-0.5">
