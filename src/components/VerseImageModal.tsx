@@ -4,10 +4,8 @@ import {
   Copy,
   Download,
   ExternalLink,
-  Instagram,
   Loader2,
   RefreshCw,
-  Share2,
   X,
 } from 'lucide-react';
 import type { PosterStyle, Verse, VerseIllustrationResult } from '../types';
@@ -15,7 +13,6 @@ import { fetchVerseIllustration } from '../api/verses';
 import { POSTER_HEIGHT, POSTER_WIDTH, renderVersePosterToCanvas } from '../utils/posterCanvas';
 import { buildWhatsAppShareUrl, formatVerseForClipboard } from '../utils/bibleUtils';
 import {
-  buildFacebookShareUrl,
   copyTextToClipboard,
   downloadCanvasPng,
   shareCanvasImageToApps,
@@ -27,7 +24,7 @@ import {
   publishCanvasForExternalBrowser,
   type ExternalImageLinks,
 } from '../utils/externalImageLink';
-import { FacebookIcon, WhatsAppIcon } from './VerseCard';
+import { WhatsAppIcon } from './VerseCard';
 
 interface VerseImageModalProps {
   verse: Verse | null;
@@ -200,7 +197,7 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
   async function handleCopyCaption() {
     await copyTextToClipboard(buildCaption());
     setCopiedCaption(true);
-    setShareFeedback('Legenda copiada para colar no Instagram, Status ou Facebook.');
+    setShareFeedback('Legenda copiada para colar no WhatsApp ou nas redes sociais.');
     window.setTimeout(() => setCopiedCaption(false), 2000);
   }
 
@@ -215,7 +212,7 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
         title: `Arte para ${verse.reference}`,
       });
       setExternalLinks(links);
-      setShareFeedback('Link externo pronto! Toque novamente em "Abrir imagem no navegador".');
+      setShareFeedback('Link externo pronto! Toque novamente em "Abrir no navegador".');
     } catch (err) {
       setShareFeedback(
         err instanceof Error ? err.message : 'Não foi possível gerar o link para o navegador.',
@@ -370,21 +367,56 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
                 </div>
               </div>
 
-              {/* Share Image to ALL Mobile Apps */}
+              {/* Primary external browser action & sharing */}
               <div className="pt-5 border-t border-[#E6E6E2] dark:border-[#2C2C2C] space-y-3">
-                <button
-                  type="button"
-                  disabled={disabledActions}
-                  onClick={() => handleShareImage('all')}
-                  className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 rounded-xl text-sm font-semibold bg-[#2E7D32] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10] hover:bg-[#256628] dark:hover:bg-[#5EC062] transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
-                >
-                  <Share2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Compartilhar imagem nos apps do celular</span>
-                </button>
-
-                <p className="text-[11px] text-[#5C5C58] dark:text-[#A8A8A4] leading-relaxed">
-                  Abre o menu do aparelho para enviar a imagem diretamente para WhatsApp, WhatsApp Business, Status, Instagram (Feed/Stories) e Facebook.
-                </p>
+                <div className="space-y-1.5">
+                  {externalLinks && !loading ? (
+                    <a
+                      href={externalLinks.httpsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer external"
+                      onClick={() => {
+                        notifyKodularWebView(externalLinks.httpsUrl);
+                        setShareFeedback(
+                          'Abrindo a imagem em uma nova guia no navegador padrão do celular para você baixar ou compartilhar.',
+                        );
+                      }}
+                      className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 rounded-xl text-sm font-semibold bg-[#2E7D32] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10] hover:bg-[#256628] dark:hover:bg-[#5EC062] transition-colors focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+                    >
+                      <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Abrir no navegador</span>
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={loading || !illustration || preparingExternal}
+                      onClick={handleRetryExternalLink}
+                      className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 rounded-xl text-sm font-semibold bg-[#2E7D32] dark:bg-[#4CAF50] text-white dark:text-[#0E1F10] hover:bg-[#256628] dark:hover:bg-[#5EC062] transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
+                    >
+                      {preparingExternal || loading ? (
+                        <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>
+                        {preparingExternal || loading
+                          ? 'Preparando link para o navegador…'
+                          : 'Abrir no navegador'}
+                      </span>
+                    </button>
+                  )}
+                  <p className="text-[11px] text-[#5C5C58] dark:text-[#A8A8A4] leading-relaxed">
+                    Abre a imagem fora do app em uma nova guia independente do navegador do celular para baixar ou compartilhar sem bloqueios.
+                  </p>
+                  {showAndroidIntentFallback && externalLinks?.androidIntentUrl && (
+                    <a
+                      href={externalLinks.androidIntentUrl}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2E7D32] dark:text-[#66BB6A] underline underline-offset-4"
+                    >
+                      Forçar abertura direta no navegador padrão (Android)
+                    </a>
+                  )}
+                </div>
 
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -405,26 +437,6 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
                   >
                     <WhatsAppIcon className="w-4 h-4 shrink-0" />
                     <span className="truncate">Status WhatsApp</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={disabledActions}
-                    onClick={() => handleShareImage('instagram')}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 py-2 rounded-xl text-xs font-medium bg-white dark:bg-[#242424] border border-[#E6E6E2] dark:border-[#323232] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors disabled:opacity-50"
-                  >
-                    <Instagram className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">Instagram Feed/Stories</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={disabledActions}
-                    onClick={() => handleShareImage('facebook')}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 py-2 rounded-xl text-xs font-medium bg-white dark:bg-[#242424] border border-[#E6E6E2] dark:border-[#323232] text-[#1E1E1E] dark:text-[#FAFAFA] hover:border-[#4CAF50] transition-colors disabled:opacity-50"
-                  >
-                    <FacebookIcon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">Facebook</span>
                   </button>
                 </div>
 
@@ -480,57 +492,7 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
                   </button>
                 </div>
 
-                {/* Open generated image in an independent tab in the phone's default browser */}
-                <div className="space-y-1.5">
-                  {externalLinks && !loading ? (
-                    <a
-                      href={externalLinks.httpsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer external"
-                      onClick={() => {
-                        notifyKodularWebView(externalLinks.httpsUrl);
-                        setShareFeedback(
-                          'Abrindo a imagem em uma nova guia no navegador padrão do celular para você baixar com facilidade.',
-                        );
-                      }}
-                      className="w-full inline-flex items-center justify-center gap-2 min-h-[46px] px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#1E1E1E] dark:bg-[#FAFAFA] text-white dark:text-[#141414] hover:bg-[#333333] dark:hover:bg-[#E6E6E2] transition-colors focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
-                    >
-                      <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>Abrir imagem no navegador</span>
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={loading || !illustration || preparingExternal}
-                      onClick={handleRetryExternalLink}
-                      className="w-full inline-flex items-center justify-center gap-2 min-h-[46px] px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#1E1E1E] dark:bg-[#FAFAFA] text-white dark:text-[#141414] hover:bg-[#333333] dark:hover:bg-[#E6E6E2] transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[#4CAF50]"
-                    >
-                      {preparingExternal || loading ? (
-                        <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
-                      ) : (
-                        <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      )}
-                      <span>
-                        {preparingExternal || loading
-                          ? 'Preparando link para o navegador…'
-                          : 'Abrir imagem no navegador'}
-                      </span>
-                    </button>
-                  )}
-                  <p className="text-[11px] text-[#5C5C58] dark:text-[#A8A8A4] leading-relaxed">
-                    Abre a imagem fora do app em uma nova guia independente do navegador do celular para baixar sem bloqueios.
-                  </p>
-                  {showAndroidIntentFallback && externalLinks?.androidIntentUrl && (
-                    <a
-                      href={externalLinks.androidIntentUrl}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2E7D32] dark:text-[#66BB6A] underline underline-offset-4"
-                    >
-                      Forçar abertura direta no navegador padrão (Android)
-                    </a>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5C5C58] dark:text-[#A8A8A4] pt-1">
+                <div className="flex flex-wrap items-center justify-start gap-2 text-[11px] text-[#5C5C58] dark:text-[#A8A8A4] pt-1">
                   <a
                     href={buildWhatsAppShareUrl(verse)}
                     target="_blank"
@@ -538,14 +500,6 @@ export function VerseImageModal({ verse, onClose }: VerseImageModalProps) {
                     className="hover:text-[#2E7D32] dark:hover:text-[#66BB6A] underline underline-offset-4"
                   >
                     Enviar texto no WhatsApp Web
-                  </a>
-                  <a
-                    href={buildFacebookShareUrl(formatVerseForClipboard(verse))}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:text-[#2E7D32] dark:hover:text-[#66BB6A] underline underline-offset-4"
-                  >
-                    Compartilhar texto no Facebook
                   </a>
                 </div>
               </div>

@@ -76,4 +76,8 @@ test('renderExternalImageViewerHtml escapes HTML in title and links to token PNG
   assert.ok(html.includes('Salmos &lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;'));
   assert.ok(!html.includes('<script>alert'));
   assert.ok(html.includes(`/api/external-images/${entry.token}/salmos-23.png?download=1`));
+  assert.ok(html.includes('Clique e segure na imagem para baixar ou compartilhar'));
+  assert.ok(!html.includes('Abrir PNG puro'));
+  assert.ok(!html.includes('Copiar link'));
+  assert.ok(!html.includes('Baixar imagem (PNG)'));
 });

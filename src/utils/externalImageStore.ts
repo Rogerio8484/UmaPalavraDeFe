@@ -224,8 +224,10 @@ export function renderExternalImageViewerHtml(entry: StoredExternalImage): strin
       min-height: 48px;
       padding: 12px 16px;
       border-radius: 12px;
-      font-size: 15px;
+      font-size: 14px;
+      line-height: 1.35;
       font-weight: 600;
+      text-align: center;
       text-decoration: none;
       cursor: pointer;
       border: 1px solid transparent;
@@ -241,11 +243,6 @@ export function renderExternalImageViewerHtml(entry: StoredExternalImage): strin
       border-color: #D2DDD3;
       font-size: 14px;
     }
-    .btn-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
     .hint {
       font-size: 12px;
       color: #4E5B4F;
@@ -253,15 +250,6 @@ export function renderExternalImageViewerHtml(entry: StoredExternalImage): strin
       line-height: 1.5;
     }
     .hidden { display: none !important; }
-    #status {
-      font-size: 12px;
-      color: #1B5E20;
-      background: #E8F5E9;
-      border: 1px solid rgba(46, 125, 50, 0.25);
-      border-radius: 10px;
-      padding: 10px 12px;
-      text-align: center;
-    }
   </style>
 </head>
 <body>
@@ -278,27 +266,16 @@ export function renderExternalImageViewerHtml(entry: StoredExternalImage): strin
 
     <div class="actions">
       <a class="btn btn-primary" href="${downloadHref}" download="${safeFilename}">
-        Baixar imagem (PNG)
+        Clique e segure na imagem para baixar ou compartilhar
       </a>
 
       <a id="android-browser-btn" class="btn btn-secondary hidden" href="#">
         Abrir no navegador padrão do celular
       </a>
-
-      <div class="btn-row">
-        <a class="btn btn-secondary" href="${imageSrc}" target="_blank" rel="noopener noreferrer">
-          Abrir PNG puro
-        </a>
-        <button id="copy-link-btn" type="button" class="btn btn-secondary">
-          Copiar link
-        </button>
-      </div>
     </div>
 
-    <div id="status" class="hidden" role="status"></div>
-
     <p class="hint">
-      No navegador do celular, toque em <strong>Baixar imagem (PNG)</strong> ou segure o dedo sobre a imagem acima e escolha <strong>Fazer download da imagem</strong> / <strong>Salvar em Fotos</strong>.
+      Pressione e segure o dedo sobre a imagem acima para escolher <strong>Fazer download da imagem</strong>, <strong>Salvar em Fotos</strong> ou <strong>Compartilhar</strong>.
     </p>
   </main>
 
@@ -314,43 +291,6 @@ export function renderExternalImageViewerHtml(entry: StoredExternalImage): strin
         var fallback = encodeURIComponent(location.href);
         androidBtn.href = 'intent://' + hostAndPath + '#Intent;scheme=' + scheme + ';action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;S.browser_fallback_url=' + fallback + ';end';
         androidBtn.classList.remove('hidden');
-      }
-
-      var copyBtn = document.getElementById('copy-link-btn');
-      var statusEl = document.getElementById('status');
-      if (copyBtn) {
-        copyBtn.addEventListener('click', function () {
-          var url = location.href;
-          var done = function () {
-            if (statusEl) {
-              statusEl.textContent = 'Link copiado! Cole no Chrome ou navegador do seu celular para baixar.';
-              statusEl.classList.remove('hidden');
-            }
-          };
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(url).then(done).catch(function () {
-              var ta = document.createElement('textarea');
-              ta.value = url;
-              ta.style.position = 'fixed';
-              ta.style.opacity = '0';
-              document.body.appendChild(ta);
-              ta.select();
-              try { document.execCommand('copy'); } catch (e) {}
-              document.body.removeChild(ta);
-              done();
-            });
-          } else {
-            var ta = document.createElement('textarea');
-            ta.value = url;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            try { document.execCommand('copy'); } catch (e) {}
-            document.body.removeChild(ta);
-            done();
-          }
-        });
       }
     })();
   </script>
